@@ -368,7 +368,8 @@ export const DE: Record<string, string> = {
   "Unpacking {name}…": "{name} wird entpackt…",
 
   // ---- settings
-  "Language": "Sprache",
+  "Language of the app": "Sprache der App",
+  "Updates": "Updates",
   "Automatic": "Automatisch",
   "Accent color": "Akzentfarbe",
   "Accent presets": "Vorgegebene Farben",

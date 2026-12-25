@@ -483,7 +483,7 @@ const APP_ID: &str = "cut-forge";
 /// Which apps of the suite finished files can be sent to.
 const SEND_TO: [&str; 1] = ["handbrake-gui"];
 
-fn suite_dir() -> Option<PathBuf> {
+pub fn suite_dir() -> Option<PathBuf> {
     dirs::config_dir().map(|d| d.join(suite::DIR))
 }
 

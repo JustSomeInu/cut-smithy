@@ -3,6 +3,7 @@ import { t } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { pickMedia, pickMergeFiles } from "../lib/actions";
 import { formatBytes, formatDuration } from "../lib/format";
+import { LanguageSelect } from "./LanguageSelect";
 import { UpdateNotice } from "./UpdateNotice";
 import { ProjectBar } from "./ProjectBar";
 import type { Mode, Tab } from "../lib/types";
@@ -13,6 +14,7 @@ export function Header({ loaded, onSettings }: { loaded: boolean; onSettings: ()
   const mode = useStore((s) => s.config.mode);
   const setConfig = useStore((s) => s.setConfig);
   const updateNotice = useStore((s) => s.config.update_notice);
+  const language = useStore((s) => s.config.language);
   const tab = useStore((s) => s.tab);
   const setTab = useStore((s) => s.setTab);
   const media = useStore((s) => s.media);
@@ -45,6 +47,7 @@ export function Header({ loaded, onSettings }: { loaded: boolean; onSettings: ()
             </span>
           )}
           <UpdateNotice on={loaded && updateNotice} />
+          <LanguageSelect value={language} onChange={(language) => setConfig({ language })} />
           <button className="btn icon ghost" onClick={onSettings} title={t("Settings")}>
             <Settings {...ICON} />
           </button>

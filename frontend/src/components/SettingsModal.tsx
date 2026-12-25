@@ -9,7 +9,6 @@ import { flushSession } from "../lib/session";
 import { toolProgress } from "../lib/tools";
 import type { ToolInfo } from "../lib/types";
 import { Chip } from "./ui/Chip";
-import { Segmented } from "./ui/Segmented";
 import { OutputPicker } from "./OutputPicker";
 
 const SHORTCUTS: [string, string][] = [
@@ -36,9 +35,6 @@ const SOURCES: Record<string, string> = {
   bundled: N("part of the app"),
   system: N("installed"),
 };
-
-/** Languages are named in themselves, so that they are found in any language. */
-const SELF = { en: N("English"), de: "Deutsch" };
 
 function ToolRow({ name, info }: { name: string; info: ToolInfo | null }) {
   return (
@@ -143,23 +139,11 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           <section>
             <div className="panel-head">
               <span className="idx" />
-              <h2>{t("Language")}</h2>
+              <h2>{t("Updates")}</h2>
             </div>
-            <Segmented
-              label={t("Language")}
-              value={config.language}
-              onChange={(language) => setConfig({ language })}
-              options={[
-                { value: "auto", label: t("Automatic") },
-                { value: "en", label: SELF.en },
-                { value: "de", label: SELF.de },
-              ]}
-            />
-            <div className="mt-2">
-              <Chip checked={config.update_notice} onChange={(update_notice) => setConfig({ update_notice })} title={t("Asks GitHub once at each start. Nothing is installed.")}>
-                {t("Tell me about new versions")}
-              </Chip>
-            </div>
+            <Chip checked={config.update_notice} onChange={(update_notice) => setConfig({ update_notice })} title={t("Asks GitHub once at each start. Nothing is installed.")}>
+              {t("Tell me about new versions")}
+            </Chip>
           </section>
 
           <section>
