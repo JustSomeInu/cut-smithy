@@ -1,0 +1,51 @@
+[package]
+name = "cut-forge"
+version = "1.0.0"
+description = "Lossless video cutter and merger (ffmpeg stream copy)"
+edition = "2021"
+license = "GPL-3.0-or-later"
+rust-version = "1.89"
+publish = false
+
+[lib]
+name = "cut_forge_lib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cut-forge"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+# On Linux the file windows of the desktop itself (KDE, GNOME…), not GTK's.
+tauri-plugin-dialog = { version = "2", default-features = false, features = ["xdg-portal"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-window-state = "2.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "process", "io-util", "fs"] }
+tokio-util = "0.7"
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+base64 = "0.22"
+dirs = "6"
+uuid = { version = "1", features = ["v4"] }
+# Captions (src/captions.rs); see .cargo/config.toml for how whisper.cpp is built.
+whisper-rs = { version = "0.16", default-features = false }
+sha2 = "0.10"
+ureq = "3"
+
+[dev-dependencies]
+regex = "1"
+tempfile = "3"
+tauri = { version = "2", features = ["test"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

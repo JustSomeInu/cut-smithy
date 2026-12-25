@@ -1,0 +1,14 @@
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# ffmpeg sidecars fetched by scripts/fetch-ffmpeg.mjs
+src-tauri/binaries/*
+!src-tauri/binaries/.gitkeep
+
+# Frontend
+node_modules/
+dist/
+
+.DS_Store
+*.tsbuildinfo
