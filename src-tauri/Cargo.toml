@@ -1,6 +1,6 @@
 [package]
 name = "cut-forge"
-version = "1.0.0"
+version = "1.1.0"
 description = "Lossless video cutter and merger (ffmpeg stream copy)"
 edition = "2021"
 license = "GPL-3.0-or-later"
