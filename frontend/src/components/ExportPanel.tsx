@@ -4,7 +4,7 @@ import { t, tb, tn } from "../lib/i18n";
 import { useStore, exportSegments } from "../lib/store";
 import { buildCutRequest, exportCut, hasSound } from "../lib/actions";
 import * as ipc from "../lib/ipc";
-import { CONTAINERS, OPEN_GOP, containerIssues, type Issue } from "../lib/compat";
+import { CONTAINERS, OPEN_GOP, containerIssues, rotateIssues, type Issue } from "../lib/compat";
 import { mainVideo } from "../lib/format";
 import { cutsExactly } from "../lib/config";
 import { onKeyframe } from "../lib/keyframes";
@@ -28,10 +28,12 @@ export function useCutIssues(): { issues: Issue[]; blocking: boolean } {
   const activeId = useStore((s) => s.activeId);
   const config = useStore((s) => s.config);
   const verdicts = useStore((s) => s.verdicts);
+  const rotate = useStore((s) => s.rotate);
   return useMemo(() => {
     if (!media) return { issues: [], blocking: true };
     const kept = media.streams.filter((s) => keep[s.index]);
     const issues = containerIssues(media.path, container, kept);
+    if (kept.some((s) => s.kind === "video" && !s.attached_pic)) issues.push(...rotateIssues(media.path, container, rotate));
     if (!kept.length) issues.push({ level: "error", text: t("No streams selected") });
     const segs = exportSegments({ segments, activeId, config });
     if (!segs.length) issues.push({ level: "error", text: t("No enabled segments") });
@@ -52,7 +54,7 @@ export function useCutIssues(): { issues: Issue[]; blocking: boolean } {
     if (openGop && (!exact || reasons.some((r) => r)) && config.mode === "advanced" && config.cut_mode === "merge" && segs.slice(1).some((s) => s.start > 0))
       issues.push({ level: "warn", text: `${t(OPEN_GOP)}: ${t("use Add to Merge")}` });
     return { issues, blocking: issues.some((i) => i.level === "error") };
-  }, [media, keep, container, keyframes, segments, activeId, config, openGop, verdicts]);
+  }, [media, keep, container, keyframes, segments, activeId, config, openGop, verdicts, rotate]);
 }
 
 export function ExportPanel() {
@@ -62,6 +64,7 @@ export function ExportPanel() {
   const segments = useStore((s) => s.segments);
   const keep = useStore((s) => s.keep);
   const media = useStore((s) => s.media);
+  const rotate = useStore((s) => s.rotate);
   const sound = useStore((s) => hasSound("cut", s));
   const { issues, blocking } = useCutIssues();
   const enabledCount = segments.filter((s) => s.enabled).length;
@@ -126,7 +129,7 @@ export function ExportPanel() {
             const r = buildCutRequest();
             return r ? ipc.planCut(r) : null;
           }}
-          deps={[media?.path, segments, keep, config.container, config.cut_mode, config.cut_method, config.output_dir, config.mode]}
+          deps={[media?.path, segments, keep, rotate, config.container, config.cut_mode, config.cut_method, config.output_dir, config.mode]}
         />
         <AddToMerge />
         <button className="btn primary lg" onClick={() => exportCut()} disabled={!!running || blocking}>

@@ -16,6 +16,20 @@ const count = (m: MediaInfo, k: StreamTrack["kind"]) => m.streams.filter((s) => 
 
 type Clip = MergeItem & { info: MediaInfo };
 
+/** The main video of a clip as it is shown, with the turn it was given. */
+function shownVideo({ info, rotate = 0 }: Clip): StreamTrack | null {
+  const v = mainVideo(info);
+  if (!v || !rotate) return v;
+  const rotation = (v.rotation + rotate) % 360;
+  return rotate % 180 ? { ...v, rotation, display_width: v.display_height, display_height: v.display_width } : { ...v, rotation };
+}
+
+/** Turning without encoding only works where players respect it. */
+export function rotateIssues(source: string, container: string, rotate = 0): Issue[] {
+  if (!rotate || MP4_FAMILY.has(container || extname(source))) return [];
+  return [{ level: "error", text: t("Only MP4 and MOV files can be rotated without quality loss. Choose MP4 as the format.") }];
+}
+
 /** Drop repeats: many clips can come from the same file. */
 const unique = (issues: Issue[]) => issues.filter((a, i) => issues.findIndex((b) => b.text === a.text && b.level === a.level) === i);
 
@@ -27,11 +41,12 @@ export function mergeIssues(items: Clip[], keep: MergeStreams, reasons?: Record<
   const add = (level: Issue["level"], text: string) => issues.push({ level, text });
   const [{ info: ref }, ...rest] = items;
   const first = ref.name;
-  const rv = keep.video ? mainVideo(ref) : null;
+  const rv = keep.video ? shownVideo(items[0]) : null;
   const ra = keep.audio ? mainAudio(ref) : null;
 
-  for (const { info: m } of rest) {
-    const v = keep.video ? mainVideo(m) : null;
+  for (const clip of rest) {
+    const m = clip.info;
+    const v = keep.video ? shownVideo(clip) : null;
     const a = keep.audio ? mainAudio(m) : null;
     const who = m.name;
     if (!!rv !== !!v) add("error", t(v ? "{who} has video, {first} has none" : "{who} has no video, {first} has", { who, first }));
@@ -82,7 +97,7 @@ export function convertIssues(items: Clip[], keep: MergeStreams, container: stri
 
 /** Size and frame rate clips are converted to. */
 export function convertTarget(items: Clip[], c: ConvertSettings) {
-  const v = items.map((m) => mainVideo(m.info)).find((x) => x) ?? null;
+  const v = items.map(shownVideo).find((x) => x) ?? null;
   const even = (n: number) => n - (n % 2);
   return {
     width: c.size?.width ?? even(v?.display_width ?? 1280),
@@ -94,7 +109,7 @@ export function convertTarget(items: Clip[], c: ConvertSettings) {
 
 /** Sizes and rates found in the clips, plus common ones. */
 export function convertChoices(items: Clip[]) {
-  const videos = items.map((m) => mainVideo(m.info)).filter((v): v is StreamTrack => !!v);
+  const videos = items.map(shownVideo).filter((v): v is StreamTrack => !!v);
   const sizes = videos.flatMap((v) => (v.display_width && v.display_height ? [`${v.display_width - (v.display_width % 2)}x${v.display_height - (v.display_height % 2)}`] : []));
   const rates = videos.flatMap((v) => (v.fps ? [Number(v.fps.toFixed(3))] : []));
   return {

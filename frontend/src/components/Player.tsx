@@ -9,6 +9,8 @@ import {
   Loader2,
   Pause,
   Play,
+  RotateCcw,
+  RotateCw,
   Scissors,
   TriangleAlert,
   Volume2,
@@ -24,6 +26,13 @@ import { onKeyframe } from "../lib/keyframes";
 import { markIn, markOut, splitAtPlayhead, stepFrames, stepKeyframe } from "../lib/transport";
 
 const ICON = { size: 15, strokeWidth: 1.5 } as const;
+
+/** A quarter turn swaps the sides the picture has to fit into. */
+const turnedStyle = (degrees: number) => ({
+  width: degrees % 180 ? "100cqh" : "100cqw",
+  height: degrees % 180 ? "100cqw" : "100cqh",
+  transform: `translate(-50%, -50%) rotate(${degrees}deg)`,
+});
 
 /** Frames rendered by ffmpeg for containers the webview cannot decode. */
 function FallbackFrame({ path, fps }: { path: string; fps: number | null }) {
@@ -78,6 +87,9 @@ export function Player() {
   const [muted, setMuted] = useState(false);
   const path = media?.path ?? null;
   const hasVideo = !!mainVideo(media);
+  const rotate = useStore((s) => s.rotate);
+  const running = useStore((s) => s.running);
+  const turn = (by: number) => useStore.getState().setRotate(rotate + by);
 
   const [src, setSrc] = useState<{ path: string; url: string } | null>(null);
 
@@ -155,7 +167,8 @@ export function Player() {
 
   return (
     <div className="panel flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="relative min-h-0 flex-1 bg-black">
+      <div className="stage relative min-h-0 flex-1 overflow-hidden bg-black">
+        <div className="turned" style={turnedStyle(rotate)}>
         {!fallback && (
           <video
             key={path}
@@ -171,6 +184,7 @@ export function Player() {
           />
         )}
         {fallback && hasVideo && <FallbackFrame path={path} fps={mainVideo(media)?.fps ?? null} />}
+        </div>
         {!hasVideo && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-dim">
             <AudioLines size={40} strokeWidth={1.2} />
@@ -213,6 +227,21 @@ export function Player() {
             <button className="btn icon ghost" onClick={saveFrame} title={t("Save this frame as PNG (C)")}>
               <Camera {...ICON} />
             </button>
+          )}
+          {hasVideo && (
+            <>
+              <button className="btn icon ghost" onClick={() => turn(-90)} disabled={!!running} title={t("Rotate left, without quality loss")}>
+                <RotateCcw {...ICON} />
+              </button>
+              <button className="btn icon ghost" onClick={() => turn(90)} disabled={!!running} title={t("Rotate right, without quality loss")}>
+                <RotateCw {...ICON} />
+              </button>
+              {rotate !== 0 && (
+                <button className="btn ghost" onClick={() => turn(-rotate)} disabled={!!running} title={t("Rotated. Click to undo")}>
+                  {rotate}°
+                </button>
+              )}
+            </>
           )}
         </div>
         <span className="mx-1 h-5 w-px bg-line" />

@@ -12,13 +12,14 @@ export function ProjectBar({ disabled }: { disabled: boolean }) {
   const media = useStore((s) => s.media);
   const segments = useStore((s) => s.segments);
   const keep = useStore((s) => s.keep);
+  const rotate = useStore((s) => s.rotate);
   const config = useStore((s) => s.config);
   const mergeItems = useStore((s) => s.mergeItems);
   const mergeMethod = useStore((s) => s.mergeMethod);
   const mergeConvert = useStore((s) => s.mergeConvert);
   const dirty = useMemo(
-    () => !!project && project.saved !== projectKey(readProject({ tab: "cut", media, segments, activeId: null, keep, config, mergeItems, mergeMethod, mergeConvert })),
-    [project, media, segments, keep, config, mergeItems, mergeMethod, mergeConvert],
+    () => !!project && project.saved !== projectKey(readProject({ tab: "cut", media, segments, activeId: null, keep, rotate, config, mergeItems, mergeMethod, mergeConvert })),
+    [project, media, segments, keep, rotate, config, mergeItems, mergeMethod, mergeConvert],
   );
   const empty = !media && !mergeItems.length;
 

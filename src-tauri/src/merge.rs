@@ -11,6 +11,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::media::{StreamKind, StreamTrack};
 use crate::exact;
 use crate::paths;
+use crate::rotate;
 use crate::plan::{self, base_args, concat_step, fmt_time, is_mp4, part_step, path_str, s, Cut, Engine, Join, Part, Plan, Step, VideoOrder};
 
 #[derive(Debug, Clone, Deserialize)]
@@ -25,6 +26,9 @@ pub struct MergeClip {
     /// Length of the whole file.
     pub duration: f64,
     pub streams: Vec<StreamTrack>,
+    /// Degrees to turn the picture clockwise.
+    #[serde(default)]
+    pub rotate: u32,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -126,6 +130,22 @@ fn timescale(first: &MergeClip) -> u32 {
 }
 
 fn plan_copy(req: &MergeRequest, engine: &Engine) -> ApiResult<Plan> {
+    let mut plan = plan_join(req, engine)?;
+    if req.video {
+        // One file has one rotation: that of the first clip, which the others share.
+        let shown = |c: &MergeClip| c.first(StreamKind::Video).map(|v| rotate::normal(v.rotation + c.rotate));
+        let mut all = req.clips.iter().filter_map(shown);
+        if all.next().is_some_and(|first| all.any(|r| r != first)) {
+            return Err(ApiError::new("the clips are rotated differently; convert them instead"));
+        }
+        let turn = req.clips[0].rotate;
+        rotate::check(turn, &plan::normalize_ext(req.container.as_deref(), Path::new(&req.clips[0].path)))?;
+        plan.rotate = rotate::normal(turn);
+    }
+    Ok(plan)
+}
+
+fn plan_join(req: &MergeRequest, engine: &Engine) -> ApiResult<Plan> {
     let clips = &req.clips;
     let ext = plan::normalize_ext(req.container.as_deref(), Path::new(&clips[0].path));
     let out = output(req, &ext);
@@ -281,10 +301,11 @@ fn plan_convert(req: &MergeRequest, target: &ConvertOptions, engine: &Engine) ->
             // Fill up to the first frame and after the last one with a still.
             let source = match clip.first(StreamKind::Video) {
                 Some(v) => format!(
-                    "[0:{}]fps={num}/{den}:start_time=0,scale='trunc(iw*sar/2)*2:ih',\
+                    "[0:{}]{}fps={num}/{den}:start_time=0,scale='trunc(iw*sar/2)*2:ih',\
                      scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2:in_color_matrix={}:out_color_matrix={color}:out_range=tv,\
                      pad={w}:{h}:-1:-1,setsar=1,tpad=stop=-1:stop_mode=clone",
                     v.index,
+                    rotate::filter(clip.rotate),
                     matrix(v),
                 ),
                 None => format!("color=black:s={w}x{h}:r={num}/{den},setsar=1"),
@@ -358,7 +379,7 @@ mod tests {
 
     fn clip(path: &str, streams: serde_json::Value) -> MergeClip {
         let info = media::parse_probe(path, &json!({"streams": streams, "format": {"duration": "10"}}));
-        MergeClip { path: path.into(), range: None, key: None, duration: info.duration, streams: info.streams }
+        MergeClip { path: path.into(), range: None, key: None, duration: info.duration, streams: info.streams, rotate: 0 }
     }
 
     fn video(index: u32, time_base: &str) -> serde_json::Value {
@@ -490,7 +511,7 @@ mod tests {
 
     async fn load(t: &Tools, path: &str, range: Option<(f64, f64)>) -> MergeClip {
         let info = media::probe(&t.ffprobe, path).await.unwrap();
-        MergeClip { path: path.into(), range, key: None, duration: info.duration, streams: info.streams }
+        MergeClip { path: path.into(), range, key: None, duration: info.duration, streams: info.streams, rotate: 0 }
     }
 
     fn packet_times(path: &str, stream: &str) -> Vec<f64> {
@@ -590,6 +611,89 @@ mod tests {
         let text = String::from_utf8_lossy(&out.stdout).into_owned();
         let fields = |l: &str| l.split(',').map(|f| f.trim().to_string()).collect::<Vec<_>>();
         text.lines().filter(|l| !l.starts_with('#')).map(fields).map(|f| (f[2].parse::<f64>().unwrap() / 1e6, f[5].clone())).collect()
+    }
+
+    /// The first picture as a player shows it, turned further by a filter.
+    fn first_picture(path: &str, degrees: u32) -> String {
+        let filter = format!("{}format=yuv420p", rotate::filter(degrees));
+        let out = Command::new("ffmpeg").args(["-v", "error", "-i", path, "-map", "0:v", "-vf", &filter, "-frames:v", "1", "-f", "framemd5", "-"]).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).lines().last().unwrap().rsplit(',').next().unwrap().trim().to_string()
+    }
+
+    /// The same frames, marked as filmed upright.
+    fn upright(dir: &Dir, source: &str) -> String {
+        let out = path_str(&dir.0.join("upright.mp4"));
+        assert!(Command::new("ffmpeg").args(["-v", "error", "-display_rotation:v:0", "-90", "-i", source, "-c", "copy", &out]).status().unwrap().success());
+        out
+    }
+
+    #[tokio::test]
+    async fn cuts_are_rotated_on_top_of_what_the_source_says() {
+        let Some(t) = system_tools().await else { return };
+        let t = Tools { encoders: tools::encoders(&t.ffmpeg).await, ..t };
+        let dir = Dir::new();
+        let level = dir.source("level.mp4", "320x180", 30, &["-bf", "2"]);
+        let upright = upright(&dir, &level);
+        for (input, before) in [(&level, 0), (&upright, 90)] {
+            assert_eq!(media::probe(&t.ffprobe, input).await.unwrap().streams[0].rotation, before);
+            for (degrees, mode, exact, ext) in [(90, "separate", true, "mp4"), (180, "merge", true, "mov"), (270, "merge", false, "mp4"), (270, "separate", false, "m4v")] {
+                let r: plan::CutRequest = serde_json::from_value(json!({
+                    "input": input, "segments": [{"start": 0.0, "end": 1.3}, {"start": 1.5, "end": 2.8}], "streams": [0, 1], "kinds": ["video", "audio"],
+                    "output_dir": null, "container": ext, "mode": mode, "video": {"codec": "h264", "b_frames": 2}, "exact": exact, "rotate": degrees
+                }))
+                .unwrap();
+                let done = jobs::run(&t, &Default::default(), plan::plan_cut(&r, &t.engine()).unwrap(), CancellationToken::new(), |_| {}).await.unwrap();
+                assert_eq!(done.outputs.len(), if mode == "merge" { 1 } else { 2 });
+                assert_eq!(done.inexact, []);
+                for out in &done.outputs {
+                    let v = &media::probe(&t.ffprobe, out).await.unwrap().streams[0];
+                    assert_eq!((v.rotation, v.width), ((before + degrees) % 360, Some(320)), "the frames stay as they are");
+                }
+                assert_eq!(first_picture(&done.outputs[0], 0), first_picture(input, degrees), "{before} {degrees} {mode} {exact}");
+            }
+        }
+        // The original was only read.
+        assert_eq!(media::probe(&t.ffprobe, &level).await.unwrap().streams[0].rotation, 0);
+    }
+
+    #[tokio::test]
+    async fn clips_of_differing_rotation_are_shown_the_right_way_up() {
+        let Some(t) = system_tools().await else { return };
+        let dir = Dir::new();
+        let level = dir.source("level.mp4", "320x180", 30, &[]);
+        let upright = upright(&dir, &level);
+        let (a, b) = (load(&t, &level, Some((0.0, 1.5))).await, load(&t, &upright, None).await);
+        let error = plan_merge(&request(vec![a.clone(), b.clone()]), &t.engine()).unwrap_err();
+        assert!(error.message.contains("rotated differently"));
+
+        // Turned to match, they can be copied, whichever comes first.
+        let turned = MergeClip { rotate: 90, ..a.clone() };
+        for clips in [vec![turned.clone(), b.clone()], vec![b.clone(), turned.clone()]] {
+            for exact in [true, false] {
+                let plan = plan_merge(&MergeRequest { exact, ..request(clips.clone()) }, &t.engine()).unwrap();
+                let out = &jobs::run(&t, &Default::default(), plan, CancellationToken::new(), |_| {}).await.unwrap().outputs[0];
+                assert_eq!(media::probe(&t.ffprobe, out).await.unwrap().streams[0].rotation, 90);
+                assert_eq!(first_picture(out, 0), first_picture(&upright, 0));
+            }
+        }
+        // Converting turns the frames themselves.
+        let mut r = request(vec![turned, MergeClip { rotate: 180, ..b }]);
+        r.convert = Some(ConvertOptions { width: 180, height: 320, fps: 30.0, quality: Quality::High });
+        let out = &jobs::run(&t, &Default::default(), plan_merge(&r, &t.engine()).unwrap(), CancellationToken::new(), |_| {}).await.unwrap().outputs[0];
+        let v = media::probe(&t.ffprobe, out).await.unwrap().streams[0].clone();
+        assert_eq!((v.rotation, v.width, v.height), (0, Some(180), Some(320)));
+        for (from, source, degrees) in [("0.5", &level, 90), ("2", &upright, 180)] {
+            let at = if from == "2" { "0.5" } else { from };
+            let graph = format!("[1:v]{}scale=180:320[s];[0:v][s]psnr", rotate::filter(degrees));
+            let log = Command::new("ffmpeg")
+                .args(["-hide_banner", "-ss", from, "-t", "0.2", "-i", out, "-ss", at, "-t", "0.2", "-i", source, "-lavfi", &graph, "-f", "null", "-"])
+                .output()
+                .unwrap()
+                .stderr;
+            let log = String::from_utf8_lossy(&log).into_owned();
+            let psnr: f64 = log.split("average:").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+            assert!(psnr > 25.0, "{degrees}: {psnr}");
+        }
     }
 
     #[tokio::test]

@@ -53,8 +53,8 @@ export const cancelWaveform = (id: number) => invoke<void>("cancel_waveform", { 
 export const openGop = (path: string, codec: string, time: number) => invoke<boolean>("open_gop", { path, codec, time });
 export const grabFrame = (path: string, time: number, height: number) =>
   invoke<string>("grab_frame", { path, time, height });
-export const saveFrame = (path: string, stream: number, seek: number, time: number, outputDir: string | null) =>
-  invoke<string>("save_frame", { path, stream, seek, time, outputDir });
+export const saveFrame = (path: string, stream: number, seek: number, time: number, outputDir: string | null, rotate: number) =>
+  invoke<string>("save_frame", { path, stream, seek, time, outputDir, rotate });
 export const exactCheck = (request: ExactRequest) => invoke<Verdict[]>("exact_check", { request });
 export const planCut = (request: CutRequest) => invoke<Plan>("plan_cut", { request });
 export const planMerge = (request: MergeRequest) => invoke<Plan>("plan_merge", { request });

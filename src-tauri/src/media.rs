@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{ApiError, ApiResult};
-use crate::{paths, plan, process};
+use crate::{paths, plan, process, rotate};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -302,7 +302,7 @@ fn frame_path(input: &Path, time: f64, output_dir: Option<&str>) -> PathBuf {
 
 /// Save the first frame at or after `seek` as a full-resolution PNG. Past the
 /// last frame (audio often runs longer than video) the last one is saved.
-pub async fn save_frame(ffmpeg: &Path, path: &str, stream: u32, seek: f64, time: f64, output_dir: Option<&str>) -> ApiResult<String> {
+pub async fn save_frame(ffmpeg: &Path, path: &str, stream: u32, seek: f64, time: f64, output_dir: Option<&str>, rotate: u32) -> ApiResult<String> {
     let out = frame_path(Path::new(path), time, output_dir);
     if let Some(dir) = out.parent() {
         tokio::fs::create_dir_all(dir).await?;
@@ -314,6 +314,10 @@ pub async fn save_frame(ffmpeg: &Path, path: &str, stream: u32, seek: f64, time:
         let mut cmd = process::command(ffmpeg);
         cmd.args(["-hide_banner", "-nostdin", "-v", "error", "-y"]).args(from).arg("-i").arg(path);
         cmd.args(["-map", &format!("0:{stream}")]);
+        let turn = rotate::filter(rotate).trim_end_matches(',');
+        if !turn.is_empty() {
+            cmd.args(["-vf", turn]);
+        }
         if i == 0 {
             cmd.args(["-frames:v", "1"]);
         }

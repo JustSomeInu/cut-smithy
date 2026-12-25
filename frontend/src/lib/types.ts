@@ -76,6 +76,8 @@ export interface MergeItem {
   label?: string;
   /** Keyframe a lossless copy of the range starts at, when known. */
   key?: number;
+  /** Degrees the picture is turned clockwise, on top of `StreamTrack.rotation`. */
+  rotate?: number;
   /** The file's keyframes cannot start a clip cleanly in the middle of a join. */
   openGop?: boolean;
   error?: string;
@@ -119,6 +121,8 @@ export interface CutRequest {
   container: string | null;
   mode: CutMode;
   exact: boolean;
+  /** Degrees to turn the picture clockwise. */
+  rotate: number;
 }
 
 export interface ExactRequest {
@@ -167,7 +171,7 @@ export interface ConvertSettings {
 }
 
 export interface MergeRequest {
-  clips: { path: string; range: [number, number] | null; key: number | null; duration: number; streams: StreamTrack[] }[];
+  clips: { path: string; range: [number, number] | null; key: number | null; duration: number; streams: StreamTrack[]; rotate: number }[];
   output_dir: string | null;
   container: string | null;
   video: boolean;

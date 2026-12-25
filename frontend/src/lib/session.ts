@@ -97,6 +97,7 @@ export async function beginSession(media: MediaInfo, project?: unknown): Promise
       if (get().media !== media) return;
       returnSettings();
       get().resetKeep();
+      get().setRotate(0);
       get().resetSegments();
     },
   });
@@ -126,7 +127,7 @@ export function watchSession(): () => void {
       }
       return;
     }
-    if (s.segments !== p.segments || s.activeId !== p.activeId || s.keep !== p.keep || !same(s.config, p.config)) remember();
+    if (s.segments !== p.segments || s.activeId !== p.activeId || s.keep !== p.keep || s.rotate !== p.rotate || !same(s.config, p.config)) remember();
   });
   window.addEventListener("pagehide", flushSession);
   return () => {

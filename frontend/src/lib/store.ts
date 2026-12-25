@@ -55,6 +55,8 @@ interface State {
   segments: Segment[];
   activeId: string | null;
   keep: Record<number, boolean>;
+  /** Degrees the picture is turned clockwise: 0, 90, 180 or 270. */
+  rotate: number;
   time: number;
   playing: boolean;
   setLoadingMedia: (v: boolean) => void;
@@ -87,6 +89,7 @@ interface State {
   redo: () => void;
   setKeep: (index: number, keep: boolean) => void;
   resetKeep: () => void;
+  setRotate: (degrees: number) => void;
   /** Replace the edits of the open video with stored ones. */
   restoreCut: (c: CutState) => void;
 
@@ -189,15 +192,16 @@ export const useStore = create<State>()((set, get) => ({
   segments: [],
   activeId: null,
   keep: {},
+  rotate: 0,
   time: 0,
   playing: false,
   setLoadingMedia: (loadingMedia) => set({ loadingMedia }),
   setMedia: (media) => {
     const seg = fullSegment(media.duration);
-    set({ media, segments: [seg], activeId: seg.id, keep: defaultKeep(media), time: 0, playing: false, keyframes: null, keyframesLoading: true, openGop: false, waveTrack: null, ...NO_HISTORY });
+    set({ media, segments: [seg], activeId: seg.id, keep: defaultKeep(media), rotate: 0, time: 0, playing: false, keyframes: null, keyframesLoading: true, openGop: false, waveTrack: null, ...NO_HISTORY });
   },
   // Without the video, saving over the project would drop its segments.
-  closeMedia: () => set({ project: null, media: null, segments: [], activeId: null, keep: {}, keyframes: null, keyframesLoading: false, time: 0, playing: false, ...NO_HISTORY }),
+  closeMedia: () => set({ project: null, media: null, segments: [], activeId: null, keep: {}, rotate: 0, keyframes: null, keyframesLoading: false, time: 0, playing: false, ...NO_HISTORY }),
   setKeyframes: (keyframes, keyframesLoading) => set({ keyframes, keyframesLoading }),
   setOpenGop: (openGop) => set({ openGop }),
   setVerdicts: (verdicts) => set({ verdicts }),
@@ -311,12 +315,13 @@ export const useStore = create<State>()((set, get) => ({
   setKeep: (index, keep) => set((s) => ({ keep: { ...s.keep, [index]: keep }, waveTrack: null })),
 
   resetKeep: () => set((s) => (s.media ? { keep: defaultKeep(s.media) } : s)),
+  setRotate: (degrees) => set({ rotate: ((degrees % 360) + 360) % 360 }),
   restoreCut: (c) =>
     set((s) => {
       if (!s.media) return s;
       const segments: Segment[] = c.segments.map((x) => ({ id: uid(), ...x }));
       const keep = Object.fromEntries(s.media.streams.map((x) => [x.index, c.keep.includes(x.index)]));
-      return { segments, activeId: (segments[c.active] ?? segments[0]).id, keep, config: { ...s.config, container: c.container, cut_mode: c.cut_mode }, ...NO_HISTORY };
+      return { segments, activeId: (segments[c.active] ?? segments[0]).id, keep, rotate: c.rotate ?? 0, config: { ...s.config, container: c.container, cut_mode: c.cut_mode }, ...NO_HISTORY };
     }),
 
   mergeItems: [],

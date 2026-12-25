@@ -579,3 +579,13 @@
     -webkit-user-select: text;
   }
 }
+
+/* The player's picture, turned as a whole (see turnedStyle in Player.tsx). */
+.stage {
+  container-type: size;
+}
+.turned {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}

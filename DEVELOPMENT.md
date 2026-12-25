@@ -42,6 +42,7 @@ The visual design must strictly match the **forge-suite** (Record Smithy and Shr
    - Trimmed clips, or files whose streams differ in order or time base, are first copied into parts with one layout (`src-tauri/src/merge.rs`).
    - Joins are aligned to the video (`media::measure_joins`); overlapping audio packets are dropped with `-bsf:a noise=drop=…` (ffmpeg 5.0 or newer, otherwise a plain join).
    - Re-encoding (H.264/AAC) only happens when the user picks **Convert** in the Merge tab.
+   - `rotate.rs` turns the picture by changing the display matrix of the finished MP4/MOV in place, after every check of the export, so cuts and joins know nothing about it. Converted clips are turned by a filter instead. Clips can only be copied together if they end up turned the same way.
 3. **Stream Inspection & Track Selection:**
    - Display video, audio, and subtitle streams via `ffprobe`.
    - Allow toggling specific audio/subtitle tracks to keep or strip during stream-copy.

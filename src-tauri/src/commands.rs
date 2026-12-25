@@ -237,9 +237,9 @@ pub async fn grab_frame(state: State<'_, AppState>, path: String, time: f64, hei
 /// Save one frame as a full-resolution PNG and return its path. `seek` is where
 /// ffmpeg starts looking; `time` is the position shown to the user, used in the name.
 #[tauri::command]
-pub async fn save_frame(state: State<'_, AppState>, path: String, stream: u32, seek: f64, time: f64, output_dir: Option<String>) -> ApiResult<String> {
+pub async fn save_frame(state: State<'_, AppState>, path: String, stream: u32, seek: f64, time: f64, output_dir: Option<String>, rotate: Option<u32>) -> ApiResult<String> {
     let tools = state.tools().await?;
-    media::save_frame(&tools.ffmpeg, &path, stream, seek, time, output_dir.as_deref()).await
+    media::save_frame(&tools.ffmpeg, &path, stream, seek, time, output_dir.as_deref(), rotate.unwrap_or(0)).await
 }
 
 // ------------------------------------------------------------------- plans

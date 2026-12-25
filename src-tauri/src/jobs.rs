@@ -17,7 +17,7 @@ use crate::exact::{self, Library, Refused};
 use crate::plan::{self, ConcatList, Plan, Step};
 use crate::subtitles::Outcome;
 use crate::tools::Tools;
-use crate::{media, paths, process};
+use crate::{media, paths, process, rotate};
 
 pub const PROGRESS_EVENT: &str = "job://progress";
 const LOG_LINES: usize = 400;
@@ -272,6 +272,12 @@ async fn run_once(tools: &Tools, library: &Library, plan: &Plan, cancel: &Cancel
         }
     }
 
+    for out in plan.outputs.iter().filter(|_| plan.rotate != 0) {
+        if let Err(e) = rotate::turn(Path::new(out), plan.rotate) {
+            cleanup(plan, true).await;
+            return Err(e);
+        }
+    }
     cleanup(plan, false).await;
     Ok(Finished::Good(JobResult { outputs: plan.outputs.clone(), ms: 0, warnings: warnings.trim().to_string(), inexact, captions: None }))
 }

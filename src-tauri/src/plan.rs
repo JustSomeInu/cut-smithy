@@ -11,6 +11,7 @@ use crate::media::{JoinSpan, StreamKind, StreamTrack};
 use crate::exact;
 use crate::paths;
 use crate::process;
+use crate::rotate;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct SegmentSpec {
@@ -52,6 +53,9 @@ pub struct CutRequest {
     /// Cut on the very frame, encoding a little around each cut.
     #[serde(default)]
     pub exact: bool,
+    /// Degrees to turn the picture clockwise.
+    #[serde(default)]
+    pub rotate: u32,
 }
 
 /// How the frames of a video are stored.
@@ -108,6 +112,9 @@ pub struct Plan {
     pub temp_dir: Option<String>,
     /// Display form of each step's command, for the preview panel.
     pub commands: Vec<String>,
+    /// Degrees to turn the finished files clockwise (see `rotate::turn`).
+    #[serde(skip)]
+    pub rotate: u32,
 }
 
 const BASE_ARGS: [&str; 3] = ["-hide_banner", "-nostdin", "-y"];
@@ -483,10 +490,19 @@ pub fn concat_step(tmp: &Path, files: Vec<(String, f64)>, maps: &[&str], out: &P
 pub fn finish(steps: Vec<Step>, temp_dir: Option<PathBuf>, engine: &Engine) -> Plan {
     let outputs = steps.iter().filter(|s| !s.temporary).map(|s| s.output.clone()).collect();
     let commands = steps.iter().map(|s| process::display_command(&engine.program, &s.args)).collect();
-    Plan { steps, outputs, temp_dir: temp_dir.map(|p| path_str(&p)), commands }
+    Plan { steps, outputs, temp_dir: temp_dir.map(|p| path_str(&p)), commands, rotate: 0 }
 }
 
 pub fn plan_cut(req: &CutRequest, engine: &Engine) -> ApiResult<Plan> {
+    let mut plan = plan_segments(req, engine)?;
+    if req.video.is_some() {
+        rotate::check(req.rotate, &normalize_ext(req.container.as_deref(), Path::new(&req.input)))?;
+        plan.rotate = rotate::normal(req.rotate);
+    }
+    Ok(plan)
+}
+
+fn plan_segments(req: &CutRequest, engine: &Engine) -> ApiResult<Plan> {
     let input = Path::new(&req.input);
     let segments: Vec<&SegmentSpec> = req.segments.iter().filter(|s| s.end - s.start > 0.001).collect();
     if segments.is_empty() {
@@ -592,7 +608,21 @@ mod tests {
             kinds: vec![],
             video: None,
             exact: false,
+            rotate: 0,
         }
+    }
+
+    #[test]
+    fn a_rotated_picture_needs_a_container_that_can_hold_it() {
+        let mut r = req(CutMode::Merge, &[(0.0, 1.0), (2.0, 3.0)]);
+        r.rotate = 90;
+        assert_eq!(plan_cut(&r, &engine()).unwrap().rotate, 0, "there is no picture");
+        r.video = Some(VideoOrder { codec: "h264".into(), b_frames: 0 });
+        assert_eq!(plan_cut(&r, &engine()).unwrap().rotate, 90);
+        r.container = Some("mkv".into());
+        assert!(plan_cut(&r, &engine()).unwrap_err().message.contains("MP4"));
+        r.rotate = 360;
+        assert_eq!(plan_cut(&r, &engine()).unwrap().rotate, 0);
     }
 
     fn engine() -> Engine {

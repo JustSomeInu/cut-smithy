@@ -19,6 +19,7 @@ mod plan;
 mod process;
 mod project;
 mod report;
+mod rotate;
 #[cfg(target_os = "linux")]
 mod stream;
 mod subtitles;

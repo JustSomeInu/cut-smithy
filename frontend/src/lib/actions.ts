@@ -113,6 +113,7 @@ export function addSegmentsToMerge() {
     label: labels ? label : undefined,
     key: copyKey(s.keyframes, start) ?? undefined,
     openGop: s.openGop,
+    rotate: s.rotate || undefined,
   }));
   if (!items.length) return;
   s.addMergeItems(items);
@@ -224,6 +225,7 @@ export function buildCutRequest(): CutRequest | null {
     container: s.config.container || null,
     mode: s.config.mode === "simple" ? "separate" : s.config.cut_mode,
     exact: !!video && cutsExactly(s.config),
+    rotate: s.rotate,
   };
 }
 
@@ -238,6 +240,7 @@ export function buildMergeRequest(): MergeRequest | null {
       key: m.key ?? null,
       duration: m.info.duration,
       streams: m.info.streams,
+      rotate: m.rotate ?? 0,
     })),
     output_dir: s.config.output_dir,
     container: s.config.merge_container || null,
@@ -314,12 +317,12 @@ let savingFrame = false;
 
 /** Save the frame at the playhead as a PNG in the output folder. */
 export async function saveFrame() {
-  const { media, time, config } = get();
+  const { media, time, config, rotate } = get();
   const video = mainVideo(media);
   if (!media || !video || savingFrame) return;
   savingFrame = true;
   try {
-    const out = await ipc.saveFrame(media.path, video.index, frameSeek(time, video.fps), time, config.output_dir);
+    const out = await ipc.saveFrame(media.path, video.index, frameSeek(time, video.fps), time, config.output_dir, rotate);
     get().notify(t("Saved {name}", { name: basename(out) }), "ok", { label: t("Show"), run: () => ipc.revealPath(out).catch(() => ipc.openPath(dirname(out))) });
   } catch (e) {
     get().setError(ipc.toApiError(e));

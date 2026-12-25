@@ -8,6 +8,7 @@ type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => !!v && typeof v === "object" && !Array.isArray(v);
 const isTime = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+const quarter = (v: unknown) => ([90, 180, 270] as unknown[]).includes(v) ? (v as number) : undefined;
 const MIN_LENGTH = 0.001;
 
 /** The edits of one video. */
@@ -20,6 +21,8 @@ export interface CutState {
   keep: number[];
   container: string;
   cut_mode: CutMode;
+  /** Left out when the picture is not turned. */
+  rotate?: number;
 }
 
 interface CutWorkspace {
@@ -27,6 +30,7 @@ interface CutWorkspace {
   segments: Segment[];
   activeId: string | null;
   keep: Record<number, boolean>;
+  rotate: number;
   config: AppConfig;
 }
 
@@ -39,6 +43,7 @@ export function readCut(s: CutWorkspace): CutState | null {
     keep: s.media.streams.filter((x) => s.keep[x.index]).map((x) => x.index),
     container: s.config.container,
     cut_mode: s.config.cut_mode,
+    ...(s.rotate ? { rotate: s.rotate } : {}),
   };
 }
 
@@ -64,10 +69,11 @@ export function parseCut(raw: unknown, media: MediaInfo): CutState | null {
     keep: Array.isArray(raw.keep) ? raw.keep.filter((i): i is number => has.has(i as number)) : [...has],
     container: typeof raw.container === "string" ? raw.container : "",
     cut_mode: raw.cut_mode === "merge" ? "merge" : "separate",
+    ...(quarter(raw.rotate) ? { rotate: quarter(raw.rotate) } : {}),
   };
 }
 
-type Clip = Pick<MergeItem, "range" | "key" | "label" | "openGop"> & { source: number };
+type Clip = Pick<MergeItem, "range" | "key" | "label" | "openGop" | "rotate"> & { source: number };
 
 /** Contents of a project file. `source` numbers point into `sources`. */
 export interface Project {
@@ -95,7 +101,7 @@ export function readProject(s: Workspace): Project {
     return paths.indexOf(path);
   };
   const cut = readCut(s);
-  const clips = s.mergeItems.map(({ path, range, key, label, openGop }) => ({ source: source(path), range, key, label, openGop }));
+  const clips = s.mergeItems.map(({ path, range, key, label, openGop, rotate }) => ({ source: source(path), range, key, label, openGop, rotate }));
   return {
     cut: cut && s.media && { source: source(s.media.path), ...cut },
     merge: { clips, method: s.mergeMethod, convert: s.mergeConvert, container: s.config.merge_container, streams: s.config.merge_streams },
@@ -127,7 +133,7 @@ export function parseProject(raw: unknown): StoredProject {
     const r = isObject(c.range) ? c.range : null;
     const range = r && isTime(r.start) && isTime(r.end) && r.end > r.start ? { start: r.start, end: r.end } : undefined;
     if (r && !range) return [];
-    return [{ source: c.source, range, key: isTime(c.key) ? c.key : undefined, label: text(c.label), openGop: c.openGop === true || undefined }];
+    return [{ source: c.source, range, key: isTime(c.key) ? c.key : undefined, label: text(c.label), openGop: c.openGop === true || undefined, rotate: quarter(c.rotate) }];
   });
   return {
     tab: p.tab === "merge" ? "merge" : "cut",

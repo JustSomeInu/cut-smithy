@@ -6,7 +6,7 @@ import { buildMergeRequest, exportMerge, hasSound, openMedia, pickMergeFiles } f
 import * as ipc from "../lib/ipc";
 import { cutsExactly } from "../lib/config";
 import { useClipReasons } from "../lib/exact";
-import { CONTAINERS, containerIssues, convertIssues, mergeIssues, type Issue } from "../lib/compat";
+import { CONTAINERS, containerIssues, convertIssues, mergeIssues, rotateIssues, type Issue } from "../lib/compat";
 import { clipLength, formatBytes, formatDuration, formatFps, formatTime, mainAudio, mainVideo, streamSummary } from "../lib/format";
 import type { MediaInfo, MergeItem } from "../lib/types";
 import { Chip } from "./ui/Chip";
@@ -40,6 +40,7 @@ function useMergeState() {
           (s) => (s.kind === "video" && config.merge_streams.video) || (s.kind === "audio" && config.merge_streams.audio) || (s.kind === "subtitle" && config.merge_streams.subtitles),
         );
         issues.push(...containerIssues(first.path, config.merge_container, kept));
+        if (config.merge_streams.video) issues.push(...rotateIssues(first.path, config.merge_container, clips[0].rotate));
       }
     }
     const failed = items.filter((m) => m.error).length;
@@ -155,7 +156,7 @@ export function MergeView() {
                       ) : !it.info ? (
                         t("Reading…")
                       ) : (
-                        [...(advanced ? [v && streamSummary(v), a && streamSummary(a)] : [v?.width && `${v.width}×${v.height}`, v && formatFps(v.fps)]), formatDuration(clipLength(it)), !it.range && formatBytes(it.info.size)].filter(Boolean).join("  ·  ")
+                        [...(advanced ? [v && streamSummary(v), a && streamSummary(a)] : [v?.width && `${v.width}×${v.height}`, v && formatFps(v.fps)]), !!it.rotate && t("rotated by {n}°", { n: it.rotate }), formatDuration(clipLength(it)), !it.range && formatBytes(it.info.size)].filter(Boolean).join("  ·  ")
                       )}
                     </div>
                   </div>
