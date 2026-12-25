@@ -27,6 +27,7 @@ mod subtitles;
 mod suite;
 mod update;
 mod tools;
+mod transcript;
 mod waveform;
 mod window;
 
@@ -68,6 +69,7 @@ pub fn run() {
             commands::save_frame,
             commands::plan_cut,
             commands::plan_merge,
+            commands::transcribe,
             commands::run_cut,
             commands::run_merge,
             commands::detect_splits,

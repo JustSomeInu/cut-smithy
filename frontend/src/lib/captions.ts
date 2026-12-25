@@ -23,13 +23,13 @@ function use(id: string, on: boolean) {
 }
 
 /** Uses a speech model, or asks first if it has to be downloaded. */
-export function chooseModel(id: string, on: boolean) {
+export function chooseModel(id: string, on: boolean, forText = false) {
   const { speechAsk, setSpeechAsk } = get();
   if (speechAsk?.bytes != null) return; // one at a time
   if (model(id)?.installed) {
     setSpeechAsk(null);
     use(id, on);
-  } else setSpeechAsk({ id, on, bytes: null });
+  } else setSpeechAsk({ id, on, bytes: null, forText });
 }
 
 /** Without its model the option goes off again. */

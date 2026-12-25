@@ -30,6 +30,7 @@ use crate::report::Report;
 use crate::subtitles;
 use crate::suite;
 use crate::tools::{self, ToolStatus, Tools};
+use crate::transcript;
 use crate::waveform::{self, WaveRequest, Waveform};
 
 #[derive(Default)]
@@ -361,6 +362,21 @@ pub async fn detect_splits(app: AppHandle, state: State<'_, AppState>, request: 
             let _ = app.emit(jobs::PROGRESS_EVENT, Progress { step: 1, steps: 1, label: label.into(), fraction, speed, captions: false });
         })
         .await
+    })
+    .await
+}
+
+/// The speech of a video as words with their times, for cutting by text.
+#[tauri::command]
+pub async fn transcribe(app: AppHandle, state: State<'_, AppState>, request: transcript::Request) -> ApiResult<transcript::Transcript> {
+    let model = request.validate()?;
+    finish::stop(&app);
+    exclusive(&state, |tools, token| async move {
+        let show = move |label: &str, fraction: f64| {
+            let _ = app.emit(jobs::PROGRESS_EVENT, Progress { step: 1, steps: 1, label: label.into(), fraction, speed: None, captions: false });
+        };
+        show("Reading the sound", 0.0);
+        transcript::make(&tools, &request, &model, &token, transcript::recognise, move |f| show("Writing down the speech", f)).await
     })
     .await
 }

@@ -11,7 +11,8 @@ import { cutsExactly, snaps } from "./config";
 import { equalPoints, keepBetween, splitAt } from "./autosplit";
 import { copyKey, prevKeyframe } from "./keyframes";
 import { copyText } from "./clipboard";
-import { captionRequest } from "./captions";
+import { captionRequest, chooseModel } from "./captions";
+import { packTranscript, removeTime, restoreTime, spanTime, unpackTranscript, type Span } from "./transcript";
 import { beginSession } from "./session";
 import { isProject, openProject } from "./projectActions";
 
@@ -391,6 +392,48 @@ export async function autoSplit({ method, detector, parts, minLength }: AutoSpli
   get().replaceSegments(ranges);
   const fewer = method === "equal" && ranges.length < parts ? ` ${t("(too few keyframes for more)")}` : "";
   get().notify(tn(ranges.length, "Split into 1 segment", "Split into {n} segments") + fewer, "ok", { label: t("Undo"), run: () => (get().undo(), get().closeToast()) });
+}
+
+// ------------------------------------------------------------- cut by text
+
+/** Write down the speech of the open video, after asking for the model if it is not there. */
+export async function makeTranscript() {
+  const s = get();
+  const { media, speech } = s;
+  const sound = media?.streams.find((x) => x.kind === "audio" && s.keep[x.index]) ?? mainAudio(media);
+  if (!media || !sound || s.running || !speech) return;
+  const { model, language } = s.config.captions;
+  if (!speech.models.find((m) => m.id === model)?.installed) return chooseModel(model, false, true);
+  s.setRunning("listen");
+  s.setError(null);
+  s.setProgress(null);
+  try {
+    // The same rounding as when it is read back later.
+    const heard = unpackTranscript(packTranscript(await ipc.transcribe({ input: media.path, stream: sound.index, language, model })));
+    if (get().media !== media) return;
+    if (heard) get().setTranscript(heard);
+    else get().notify(t("No speech was found."));
+  } catch (e) {
+    if (ipc.isCancelled(e)) get().notify(t("Cancelled; nothing was changed."));
+    else get().setError(ipc.toApiError(e));
+  } finally {
+    get().setRunning(null);
+    get().setProgress(null);
+  }
+}
+
+/** Cut words out of the segments that are exported. */
+export function removeText(span: Span) {
+  const { transcript, segments, editSegments, notify, running } = get();
+  if (!transcript || running) return;
+  const next = removeTime(segments, spanTime(transcript, span));
+  if (next.some((x) => x.enabled)) editSegments(next);
+  else notify(t("Nothing would be left to keep, so the segments are unchanged."));
+}
+
+export function restoreText(span: Span) {
+  const { transcript, segments, editSegments, running } = get();
+  if (transcript && !running) editSegments(restoreTime(segments, spanTime(transcript, span)));
 }
 
 export const cancelExport = () => ipc.cancelJob().catch(() => {});

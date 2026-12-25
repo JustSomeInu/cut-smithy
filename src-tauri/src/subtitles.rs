@@ -43,19 +43,25 @@ pub struct Request {
 impl Request {
     /// Looks for the model too, so that a missing one is noticed before the export.
     pub fn validate(&self) -> ApiResult<PathBuf> {
-        captions::supported().map_err(failed)?;
-        let model = captions::model(&self.model).ok_or_else(|| ApiError::new("unknown speech model"))?;
-        if self.language.as_deref().is_some_and(|l| !captions::languages().iter().any(|(code, _)| *code == l)) {
-            return Err(ApiError::new("unknown language"));
-        }
-        if self.translate && !model.translates {
+        let file = check(&self.model, self.language.as_deref());
+        if self.translate && !captions::model(&self.model).is_some_and(|m| m.translates) {
             return Err(ApiError::new("this speech model cannot translate"));
         }
         if !self.file && !self.track {
             return Err(ApiError::new("choose where the captions go"));
         }
-        model_file(model.id).ok_or_else(|| ApiError::with_code("the speech model is not on this computer", "no_model"))
+        file
     }
+}
+
+/// The file of a speech model, if speech in this language can be recognised here.
+pub fn check(model: &str, language: Option<&str>) -> ApiResult<PathBuf> {
+    captions::supported().map_err(failed)?;
+    let model = captions::model(model).ok_or_else(|| ApiError::new("unknown speech model"))?;
+    if language.is_some_and(|l| !captions::languages().iter().any(|(code, _)| *code == l)) {
+        return Err(ApiError::new("unknown language"));
+    }
+    model_file(model.id).ok_or_else(|| ApiError::with_code("the speech model is not on this computer", "no_model"))
 }
 
 fn failed(e: Error) -> ApiError {
@@ -166,8 +172,8 @@ fn stop() -> ApiError {
 }
 
 /// The sound of a file from its start, as the recogniser wants it. `None` without
-/// an audio track. Gaps and a late start become silence, so that times stay right.
-async fn samples(tools: &Tools, file: &str, cancel: &CancellationToken) -> ApiResult<Option<Vec<f32>>> {
+/// an audio track. `stream` picks one, otherwise it is the first. Gaps and a late start become silence, so that times stay right.
+pub async fn samples(tools: &Tools, file: &str, stream: Option<u32>, cancel: &CancellationToken) -> ApiResult<Option<Vec<f32>>> {
     let info = media::probe_json(&tools.ffprobe, file).await?;
     let streams = info["streams"].as_array().cloned().unwrap_or_default();
     if !streams.iter().any(|s| s["codec_type"] == "audio") {
@@ -178,7 +184,8 @@ async fn samples(tools: &Tools, file: &str, cancel: &CancellationToken) -> ApiRe
     // Left alone, ffmpeg counts from the first sound in some formats.
     let start: f64 = info["format"]["start_time"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0.0);
     let filter = format!("asetpts=PTS-{start:.6}/TB,aresample=async=1:first_pts=0");
-    cmd.args(["-nostdin", "-v", "error", "-copyts", "-i", file, "-map", "0:a:0", "-af", &filter, "-ac", "1", "-ar", &rate, "-f", "f32le", "-"]);
+    let track = stream.map_or("0:a:0".into(), |i| format!("0:{i}"));
+    cmd.args(["-nostdin", "-v", "error", "-copyts", "-i", file, "-map", &track, "-af", &filter, "-ac", "1", "-ar", &rate, "-f", "f32le", "-"]);
     let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
     let mut out = BufReader::new(child.stdout.take().ok_or_else(|| ApiError::new("ffmpeg produced no output"))?);
     let mut all = Vec::new();
@@ -375,13 +382,23 @@ async fn hear(
     listen: Listen,
     progress: impl Fn(f64) + Send + 'static,
 ) -> ApiResult<Option<Captions>> {
-    let Some(sound) = samples(tools, file, cancel).await? else { return Ok(None) };
+    let Some(sound) = samples(tools, file, None, cancel).await? else { return Ok(None) };
     let options = Options { language: request.language.clone(), translate: request.translate };
+    let model = model.to_path_buf();
+    work(cancel, progress, move |stop, show| listen(&model, &sound, &options, stop, show)).await.map(Some)
+}
+
+/// Recognise speech on a thread of its own, until `cancel`.
+pub async fn work<T: Send + 'static>(
+    cancel: &CancellationToken,
+    progress: impl Fn(f64) + Send + 'static,
+    job: impl FnOnce(&Cancel, &mut dyn FnMut(f32)) -> Result<T, Error> + Send + 'static,
+) -> ApiResult<T> {
     let flag = Cancel::default();
-    let (model, own) = (model.to_path_buf(), flag.clone());
+    let own = flag.clone();
     let mut work = tokio::task::spawn_blocking(move || {
         let mut last = Instant::now();
-        listen(&model, &sound, &options, &own, &mut |f| {
+        job(&own, &mut |f| {
             if last.elapsed() >= Duration::from_millis(150) {
                 last = Instant::now();
                 progress(f64::from(f));
@@ -395,7 +412,7 @@ async fn hear(
             work.await
         }
     };
-    done.map_err(|e| ApiError::new(e.to_string()))?.map(Some).map_err(failed)
+    done.map_err(|e| ApiError::new(e.to_string()))?.map_err(failed)
 }
 
 /// `captions::transcribe` in the form of `Listen`.

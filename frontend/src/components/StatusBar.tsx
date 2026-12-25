@@ -58,7 +58,7 @@ export function StatusBar() {
       <div className="flex h-10 items-center gap-3 px-4">
         {running ? (
           <>
-            <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">{progress?.captions ? t("Captions") : running === "scan" ? t("Scanning") : running === "cut" ? t("Exporting") : t("Merging")}</span>
+            <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">{progress?.captions ? t("Captions") : running === "scan" ? t("Scanning") : running === "listen" ? t("Cut by text") : running === "cut" ? t("Exporting") : t("Merging")}</span>
             <span className="truncate text-[12px]">
               {progress ? (progress.captions ? progress.label : tb(progress.label)) : t("Starting…")}
               {progress && progress.steps > 1 && <span className="num ml-2 text-dim">{progress.captions ? t("file {n} of {total}", { n: progress.step, total: progress.steps }) : t("step {n} of {total}", { n: progress.step, total: progress.steps })}</span>}

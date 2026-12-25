@@ -127,7 +127,7 @@ export function watchSession(): () => void {
       }
       return;
     }
-    if (s.segments !== p.segments || s.activeId !== p.activeId || s.keep !== p.keep || s.rotate !== p.rotate || !same(s.config, p.config)) remember();
+    if (s.segments !== p.segments || s.activeId !== p.activeId || s.keep !== p.keep || s.rotate !== p.rotate || s.transcript !== p.transcript || !same(s.config, p.config)) remember();
   });
   window.addEventListener("pagehide", flushSession);
   return () => {

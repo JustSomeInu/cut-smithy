@@ -8,6 +8,8 @@ import { SimpleCutBar } from "./SimpleCutBar";
 import { SegmentList } from "./SegmentList";
 import { StreamPanel } from "./StreamPanel";
 import { ExportPanel } from "./ExportPanel";
+import { TextPanel } from "./TextPanel";
+import { Segmented } from "./ui/Segmented";
 import { DropZone } from "./EmptyState";
 
 export function CutView() {
@@ -15,6 +17,8 @@ export function CutView() {
   const loading = useStore((s) => s.loadingMedia);
   const mode = useStore((s) => s.config.mode);
   const running = useStore((s) => s.running);
+  const side = useStore((s) => s.side);
+  const setSide = useStore((s) => s.setSide);
 
   useVerdicts();
 
@@ -34,10 +38,26 @@ export function CutView() {
         {simple && <SimpleCutBar />}
       </div>
       {!simple && (
-        <aside className="sections flex w-[360px] flex-none flex-col gap-3 overflow-y-auto">
-          <SegmentList disabled={!!running} />
-          <StreamPanel disabled={!!running} />
-          <ExportPanel />
+        <aside className="flex w-[360px] flex-none flex-col gap-3">
+          <Segmented
+            full
+            label={t("Side panel")}
+            value={side}
+            onChange={setSide}
+            options={[
+              { value: "segments", label: t("Segments & export") },
+              { value: "text", label: t("Cut by text"), title: t("Cut the video by removing words from its text") },
+            ]}
+          />
+          {side === "text" ? (
+            <TextPanel disabled={!!running} />
+          ) : (
+            <div className="sections flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+              <SegmentList disabled={!!running} />
+              <StreamPanel disabled={!!running} />
+              <ExportPanel />
+            </div>
+          )}
         </aside>
       )}
     </div>

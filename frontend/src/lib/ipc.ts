@@ -3,6 +3,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { tb } from "./i18n";
+import type { Transcript } from "./transcript";
 import type {
   ApiError,
   CaptionInfo,
@@ -22,6 +23,7 @@ import type {
   StoredSession,
   TimeRange,
   ToolStatus,
+  TranscriptRequest,
   Verdict,
   WaveformChunk,
   WaveformRequest,
@@ -63,6 +65,7 @@ export const runCut = (request: CutRequest, finish: WhenFinished | null, caption
 export const runMerge = (request: MergeRequest, finish: WhenFinished | null, captions: CaptionRequest | null) =>
   invoke<JobResult>("run_merge", { request, finish, captions });
 export const detectSplits = (request: DetectRequest) => invoke<TimeRange[]>("detect_splits", { request });
+export const transcribe = (request: TranscriptRequest) => invoke<Transcript>("transcribe", { request });
 export const cancelJob = () => invoke<boolean>("cancel_job");
 export const getConfig = () => invoke<Record<string, unknown>>("get_config");
 export const putConfig = (config: unknown) => invoke<void>("put_config", { config });

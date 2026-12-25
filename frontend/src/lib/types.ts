@@ -2,8 +2,8 @@
 
 export type Mode = "simple" | "advanced";
 export type Tab = "cut" | "merge";
-/** What the backend is busy with: an export, or an auto split scan. */
-export type Job = Tab | "scan";
+/** What the backend is busy with: an export, an auto split scan, or writing down the speech. */
+export type Job = Tab | "scan" | "listen";
 /** Cut on the very frame, encoding a little, or copy from a keyframe. */
 export type CutMethod = "exact" | "keyframes";
 export type CutMode = "separate" | "merge";
@@ -232,6 +232,14 @@ export interface CaptionSettings {
 }
 
 export type CaptionRequest = Omit<CaptionSettings, "enabled">;
+
+/** Asks for the speech of a video as text. */
+export interface TranscriptRequest {
+  input: string;
+  stream: number;
+  language: string | null;
+  model: string;
+}
 
 export interface SpeechModel {
   id: string;

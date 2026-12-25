@@ -2,6 +2,7 @@
 // how it is read back. Stored data is checked field by field: it may come from
 // another version, or belong to a file that has changed.
 
+import { packTranscript, unpackTranscript, type StoredTranscript, type Transcript } from "./transcript";
 import type { AppConfig, ConvertSettings, CutMethod, CutMode, MediaInfo, MergeItem, MergeMethod, MergeStreams, Quality, Segment } from "./types";
 
 type Raw = Record<string, unknown>;
@@ -23,6 +24,7 @@ export interface CutState {
   cut_mode: CutMode;
   /** Left out when the picture is not turned. */
   rotate?: number;
+  transcript?: StoredTranscript;
 }
 
 interface CutWorkspace {
@@ -31,6 +33,7 @@ interface CutWorkspace {
   activeId: string | null;
   keep: Record<number, boolean>;
   rotate: number;
+  transcript: Transcript | null;
   config: AppConfig;
 }
 
@@ -44,6 +47,7 @@ export function readCut(s: CutWorkspace): CutState | null {
     container: s.config.container,
     cut_mode: s.config.cut_mode,
     ...(s.rotate ? { rotate: s.rotate } : {}),
+    ...(s.transcript ? { transcript: packTranscript(s.transcript) } : {}),
   };
 }
 
@@ -61,6 +65,7 @@ export function parseCut(raw: unknown, media: MediaInfo): CutState | null {
     segments.push({ start: x.start, end, enabled: x.enabled !== false, ...(label ? { label } : {}) });
   });
   if (!segments.length) return null;
+  const transcript = unpackTranscript(raw.transcript);
   const has = new Set(media.streams.map((s) => s.index));
   return {
     duration: isTime(raw.duration) ? raw.duration : media.duration,
@@ -70,6 +75,7 @@ export function parseCut(raw: unknown, media: MediaInfo): CutState | null {
     container: typeof raw.container === "string" ? raw.container : "",
     cut_mode: raw.cut_mode === "merge" ? "merge" : "separate",
     ...(quarter(raw.rotate) ? { rotate: quarter(raw.rotate) } : {}),
+    ...(transcript ? { transcript: packTranscript(transcript) } : {}),
   };
 }
 

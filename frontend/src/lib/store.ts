@@ -8,6 +8,7 @@ import { useShallow } from "zustand/react/shallow";
 import { DEFAULT_CONFIG, cutsExactly, snaps } from "./config";
 import { prevKeyframe } from "./keyframes";
 import type { CutState, StoredProject } from "./project";
+import { unpackTranscript, type Transcript } from "./transcript";
 
 export interface ToastData {
   id: number;
@@ -57,6 +58,10 @@ interface State {
   keep: Record<number, boolean>;
   /** Degrees the picture is turned clockwise: 0, 90, 180 or 270. */
   rotate: number;
+  /** The speech of the open video, to cut by it. */
+  transcript: Transcript | null;
+  /** What is shown beside the player in Advanced. */
+  side: "segments" | "text";
   time: number;
   playing: boolean;
   setLoadingMedia: (v: boolean) => void;
@@ -80,6 +85,8 @@ interface State {
   moveSegment: (id: string, dir: -1 | 1) => void;
   selectSegment: (id: string) => void;
   resetSegments: () => void;
+  /** Take over segments that were changed by the text. */
+  editSegments: (segments: Segment[]) => void;
   /** Replace all segments, e.g. with the result of an auto split. */
   replaceSegments: (ranges: TimeRange[]) => void;
   past: Snapshot[];
@@ -90,6 +97,8 @@ interface State {
   setKeep: (index: number, keep: boolean) => void;
   resetKeep: () => void;
   setRotate: (degrees: number) => void;
+  setTranscript: (t: Transcript | null) => void;
+  setSide: (side: "segments" | "text") => void;
   /** Replace the edits of the open video with stored ones. */
   restoreCut: (c: CutState) => void;
 
@@ -123,8 +132,8 @@ interface State {
   // ---- jobs & feedback
   /** Speech models and languages. */
   speech: CaptionInfo | null;
-  /** The model that is asked for, or loaded once `bytes` is set. `on` turns captions on after it. */
-  speechAsk: { id: string; on: boolean; bytes: number | null } | null;
+  /** The model that is asked for, or loaded once `bytes` is set. `on` turns captions on after it; `forText` asks for cutting by text. */
+  speechAsk: { id: string; on: boolean; bytes: number | null; forText?: boolean } | null;
   setSpeech: (i: CaptionInfo) => void;
   setSpeechAsk: (a: State["speechAsk"]) => void;
   setCaptions: (patch: Partial<CaptionSettings>) => void;
@@ -193,15 +202,17 @@ export const useStore = create<State>()((set, get) => ({
   activeId: null,
   keep: {},
   rotate: 0,
+  transcript: null,
+  side: "segments",
   time: 0,
   playing: false,
   setLoadingMedia: (loadingMedia) => set({ loadingMedia }),
   setMedia: (media) => {
     const seg = fullSegment(media.duration);
-    set({ media, segments: [seg], activeId: seg.id, keep: defaultKeep(media), rotate: 0, time: 0, playing: false, keyframes: null, keyframesLoading: true, openGop: false, waveTrack: null, ...NO_HISTORY });
+    set({ media, segments: [seg], activeId: seg.id, keep: defaultKeep(media), rotate: 0, transcript: null, time: 0, playing: false, keyframes: null, keyframesLoading: true, openGop: false, waveTrack: null, ...NO_HISTORY });
   },
   // Without the video, saving over the project would drop its segments.
-  closeMedia: () => set({ project: null, media: null, segments: [], activeId: null, keep: {}, rotate: 0, keyframes: null, keyframesLoading: false, time: 0, playing: false, ...NO_HISTORY }),
+  closeMedia: () => set({ project: null, media: null, segments: [], activeId: null, keep: {}, rotate: 0, transcript: null, keyframes: null, keyframesLoading: false, time: 0, playing: false, ...NO_HISTORY }),
   setKeyframes: (keyframes, keyframesLoading) => set({ keyframes, keyframesLoading }),
   setOpenGop: (openGop) => set({ openGop }),
   setVerdicts: (verdicts) => set({ verdicts }),
@@ -294,6 +305,8 @@ export const useStore = create<State>()((set, get) => ({
     if (only && sameSegments([{ ...only, id: seg.id }], [seg])) return;
     set((s) => edit(s, { segments: [seg], activeId: seg.id }));
   },
+  editSegments: (segments) =>
+    set((s) => edit(s, { segments, activeId: segments.some((x) => x.id === s.activeId) ? s.activeId : (segments[0]?.id ?? null) })),
   replaceSegments: (ranges) => {
     if (!ranges.length) return;
     const segments: Segment[] = ranges.map(({ start, end }) => ({ id: uid(), start, end, enabled: true }));
@@ -316,12 +329,14 @@ export const useStore = create<State>()((set, get) => ({
 
   resetKeep: () => set((s) => (s.media ? { keep: defaultKeep(s.media) } : s)),
   setRotate: (degrees) => set({ rotate: ((degrees % 360) + 360) % 360 }),
+  setTranscript: (transcript) => set({ transcript }),
+  setSide: (side) => set({ side }),
   restoreCut: (c) =>
     set((s) => {
       if (!s.media) return s;
       const segments: Segment[] = c.segments.map((x) => ({ id: uid(), ...x }));
       const keep = Object.fromEntries(s.media.streams.map((x) => [x.index, c.keep.includes(x.index)]));
-      return { segments, activeId: (segments[c.active] ?? segments[0]).id, keep, rotate: c.rotate ?? 0, config: { ...s.config, container: c.container, cut_mode: c.cut_mode }, ...NO_HISTORY };
+      return { segments, activeId: (segments[c.active] ?? segments[0]).id, keep, rotate: c.rotate ?? 0, transcript: unpackTranscript(c.transcript) ?? s.transcript, config: { ...s.config, container: c.container, cut_mode: c.cut_mode }, ...NO_HISTORY };
     }),
 
   mergeItems: [],
