@@ -74,7 +74,7 @@ Configure the build pipeline (GitHub Actions / local build scripts) to produce n
 - **Windows (x64):** `x86_64-pc-windows-msvc` (`-setup.exe`, NSIS, per user)
 - **Linux (x64):** `x86_64-unknown-linux-gnu` (`.AppImage`)
 
-Releases (`.github/workflows/release.yml`): pushing a tag `v<version>` that equals the version in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` builds exactly one file per system into a draft: `Cut-Smithy_<version>_aarch64.dmg`, `Cut-Smithy_<version>_x64-setup.exe` (NSIS, per user) and `Cut-Smithy_<version>_amd64.AppImage`. The publish job adds `SHA256SUMS.txt` and publishes only when every build succeeded. Smithy Hub finds the files by the ends of these names, so do not change them or add other kinds of installers. Workflow artifacts only in manual runs.
+Releases (`.github/workflows/release.yml`): pushing a tag `v<version>` that equals the version in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` builds exactly one file per system into a draft: `Cut-Smithy_<version>_aarch64.dmg`, `Cut-Smithy_<version>_x64-setup.exe` (NSIS, per user) and `Cut-Smithy_<version>_amd64.AppImage`. The publish job adds `SHA256SUMS.txt` and publishes only when every build succeeded. Smithy Hub finds the files by the ends of these names, so do not change them or add other kinds of installers. A manual run only builds and tests; it keeps nothing.
 
 *Note on `ffmpeg` bundling:* Ensure platform-specific static builds of `ffmpeg` and `ffprobe` are properly placed in `src-tauri/binaries/` with the required target-triple suffixes (`-aarch64-apple-darwin`, `-x86_64-pc-windows-msvc.exe`, `-x86_64-unknown-linux-gnu`) if bundled as sidecars.
 
