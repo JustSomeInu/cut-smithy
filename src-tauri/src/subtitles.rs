@@ -483,7 +483,9 @@ mod tests {
             assert_eq!(got, Outcome { done: 1, ..Outcome::default() });
             let info = media::probe_json(Path::new("ffprobe"), &file).await.unwrap();
             let s = &info["streams"][2];
-            assert_eq!((s["codec_type"].as_str(), s["tags"]["language"].as_str()), (Some("subtitle"), Some("deu")), "{s}");
+            assert_eq!(s["codec_type"].as_str(), Some("subtitle"), "{s}");
+            // Newer versions of ffprobe say "ger".
+            assert!(matches!(s["tags"]["language"].as_str(), Some("deu" | "ger")), "{s}");
             assert_eq!(packets(&tools, &file, 2).await.unwrap().len(), before.len());
             // Once more: a second track, and a second .srt next to the first.
             let got = run(file.clone(), request(true, true), fake).await;
