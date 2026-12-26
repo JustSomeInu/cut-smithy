@@ -2,6 +2,8 @@
 
 **Cut and join videos without losing quality.** For macOS, Windows and Linux, in English and German.
 
+English · [Deutsch](README.de.md)
+
 ![Cut Smithy](assets/screenshot.webp)
 
 ## What it does
@@ -21,7 +23,6 @@
 - **Exact cuts:** a video can only be copied from certain frames, the keyframes. Cut Smithy encodes the frames between your In point and the next keyframe again (and a few at the Out point where needed), with settings that match the source, and copies the rest. The In frame is kept, the Out frame is the first one left out. Every result is compared with the original; if it does not match, or cannot be made, the cut starts at the keyframe before and the app says why. This works for H.264 and HEVC in MP4, MOV, MKV and MPEG-TS, but not for interlaced or HDR video or files with hardly any keyframes. Advanced mode can also cut at **Keyframes only**, which encodes nothing; In points can then snap to keyframes.
 - **Merge:** join whole files, or segments of different videos sent over with **Add to Merge**, in any order. The app checks up front that codecs, resolution, frame rate and audio formats match. If they do, the join is lossless, without gaps in the picture and with the sound in sync. If they do not, choose **Convert** to re-encode every clip to H.264 and AAC with one size and frame rate.
 - **Language:** English or German. The app follows the system; the menu at the top right changes it.
-- **Accent color:** pick a preset or any hex value in Settings.
 - **Open with:** open media files and `.cutforge` projects from the file manager; a running window takes them over. The app offers itself for media files, but never as the default.
 - **After an export:** show the file in its folder, or send it to Shrink Smithy if that is installed. In Advanced mode, Settings can also play a sound, open the folder or put the computer to sleep when an export is finished. Sleep comes after a 30-second countdown that can be cancelled, and not after a failed export.
 - **Copy error report:** when an export fails, copy a text for asking for help. It leaves out file names, your home folder and passwords, and nothing is sent anywhere.
@@ -68,6 +69,74 @@ Applications, or swap the `.AppImage`. Settings are kept.
 together without loss or have to be converted first.
 
 **Advanced** cuts several parts at once and can find scene changes, black parts and silence by itself.
+
+## Settings explained
+
+**Simple** makes one cut or joins clips. **Advanced** adds several segments and the choices below.
+
+### Export
+
+| Setting | What it means |
+| --- | --- |
+| Save to | The folder for results. **Next to source** at first. |
+| Container | The file type. **Same as source** is the safest. **MP4** plays nearly everywhere, **MKV** holds almost everything, **M4A** and **MKA** are for sound only. |
+| Segment output (Advanced) | **Separate files** makes one file per segment, **Merge into one** joins them. |
+| Cut method (Advanced) | **Exact** cuts at the frame you picked. **Keyframes only** encodes nothing, but may start a little earlier. |
+| Snap In points to keyframes (Advanced) | With Keyframes only: moves each start to where a clean cut is possible, so there are no surprises. |
+| Streams (Advanced) | Which picture, audio and subtitle tracks to keep. |
+| ffmpeg command (Advanced) | Shows the exact command that will run. |
+
+### Auto split (Advanced)
+
+| Setting | What it means |
+| --- | --- |
+| Scenes | Splits where the picture changes suddenly. A lower **threshold** (30 % at first) finds more scenes. |
+| Black | Drops black sections, such as those around ad breaks. **Shortest black** is how long one must last. |
+| Silence | Drops silent sections. **Quieter than** (-35 dB at first) is what counts as silence; a higher value such as -25 finds more. |
+| Equal | Divides the file into parts of the same length. |
+| Shortest segment | Leaves out pieces shorter than this. |
+
+### Merge
+
+| Setting | What it means |
+| --- | --- |
+| Lossless | Joins clips as they are. They need the same format, size and sound. |
+| Convert | Makes all clips alike first. This takes longer and costs a little quality. |
+| Size, Frame rate | For Convert. Taken from the first clip unless you choose others. Clips of another shape get black bars. |
+| Quality | For Convert: **High**, **Balanced** or **Small file**. |
+
+### Captions and cut by text
+
+| Setting | What it means |
+| --- | --- |
+| Spoken language | Automatic, or chosen by hand if the wrong one is recognised. |
+| Speech model (Advanced) | **Small** (190 MB), **Medium** (540 MB) or **Large (turbo)** (570 MB). Larger ones make fewer mistakes and take longer. |
+| .srt file, Track in the video (Advanced) | A text file next to the video, or subtitles inside it that can be switched on and off. |
+| Translate to English (Advanced) | Writes the captions in English. Not possible with Large (turbo). |
+
+### The Settings window
+
+| Setting | What it means |
+| --- | --- |
+| Tell me about new versions | Asks GitHub once per start. On at first. |
+| Accent color | The color of buttons and marks. |
+| Media engine | Which ffmpeg does the work. It is part of the app, so nothing has to be changed here. |
+| Show the audio waveform on the timeline | Draws the sound under the segments. On at first. |
+| Restore segments when a video is reopened | Brings back earlier segments. On at first. **Clear remembered** forgets them all. |
+| When finished (Advanced) | Play a sound, open the folder, or put the computer to sleep. All off at first. |
+
+### Keyboard
+
+| Key | What it does |
+| --- | --- |
+| `Space` | Play or pause |
+| `I` / `O` | Set the start or the end |
+| `←` / `→` | One frame back or forward. With `Shift` to the next keyframe, with `Alt` one second. |
+| `Home` / `End` | Jump to the start or the end |
+| `S` | Split the segment (Advanced) |
+| `Del` | Delete the segment (Advanced) |
+| `C` | Save the frame as a picture |
+| `Ctrl/⌘+E` | Export or merge |
 
 ## Privacy
 
@@ -125,7 +194,7 @@ The script writes `src-tauri/binaries/ffmpeg-<target-triple>` and `ffprobe-<targ
 Set the version in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, commit, and push the tag `v<version>`.
 `.github/workflows/release.yml` stops if the two do not match. It builds the three files into a draft,
 adds `SHA256SUMS.txt` and publishes the release once every build has succeeded. Started by hand,
-the workflow only builds and keeps the files for a few days, without a release.
+the workflow only builds and tests; it keeps nothing.
 
 ## License
 
