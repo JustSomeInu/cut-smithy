@@ -133,7 +133,7 @@ ob sie verlustfrei zusammenpassen oder erst umgewandelt werden müssen.
 - **Keyframes** sind die Bilder, ab denen sich ein Video kopieren lässt. Genaue Schnitte gehen bei H.264 und HEVC in MP4, MOV, MKV und MPEG-TS, nicht bei Zeilensprung, HDR oder kaum vorhandenen Keyframes. Dann beginnt der Schnitt am Keyframe davor, und die App sagt warum.
 - **Drehen** geht bei MP4 und MOV; für andere Dateien MP4 als Container wählen.
 - **Spracherkennung** dauert und macht Fehler. Füllwörter wie „ähm“ fehlen oft, daher die Schnitte anhören. Das Sprachmodell (190 MB) wird nach Rückfrage einmal geladen.
-- **Senden an:** Fertige Videos lassen sich an Shrink Smithy weitergeben, wenn es installiert ist.
+- **Senden an:** Fertige Videos lassen sich an Shrink Smithy weitergeben, Tondateien an Audio Smithy, wenn diese installiert sind.
 - **Sprache:** Die App folgt dem System; das Menü oben rechts ändert sie.
 
 ## Datenschutz

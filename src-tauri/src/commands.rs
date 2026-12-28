@@ -496,8 +496,10 @@ pub fn cancel_model_download(state: State<'_, AppState>) {
 }
 
 const APP_ID: &str = "cut-forge";
-/// Which apps of the suite finished files can be sent to.
-const SEND_TO: [&str; 1] = ["handbrake-gui"];
+/// The app of the suite that goes on with exported videos, and the one for sound alone.
+const VIDEO_APP: &str = "handbrake-gui";
+const SOUND_APP: &str = "audio-editor";
+const SOUND: [&str; 8] = ["mp3", "m4a", "aac", "flac", "wav", "ogg", "opus", "mka"];
 
 pub fn suite_dir() -> Option<PathBuf> {
     dirs::config_dir().map(|d| d.join(suite::DIR))
@@ -517,8 +519,14 @@ pub struct Target {
 }
 
 fn targets_in(dir: &Path, files: &[PathBuf]) -> Vec<Target> {
+    let sound = |f: &PathBuf| f.extension().is_some_and(|e| SOUND.iter().any(|s| e.eq_ignore_ascii_case(s)));
+    let wanted = match files.iter().filter(|f| sound(f)).count() {
+        0 => VIDEO_APP,
+        n if n == files.len() => SOUND_APP,
+        _ => return Vec::new(),
+    };
     let found = suite::targets(dir, APP_ID, files).into_iter();
-    found.filter(|e| SEND_TO.contains(&e.id.as_str())).map(|e| Target { id: e.id, name: e.name }).collect()
+    found.filter(|e| e.id == wanted).map(|e| Target { id: e.id, name: e.name }).collect()
 }
 
 /// `files` as paths, if this app exported all of them.
@@ -540,7 +548,7 @@ pub fn send_targets(state: State<'_, AppState>, files: Vec<String>) -> Vec<Targe
 #[tauri::command]
 pub fn send_to(state: State<'_, AppState>, target: String, files: Vec<String>) -> ApiResult<()> {
     let files = made(&state, &files).ok_or_else(|| ApiError::new("only exported files can be sent"))?;
-    let dir = suite_dir().filter(|_| SEND_TO.contains(&target.as_str())).ok_or_else(|| ApiError::new("that app was not found"))?;
+    let dir = suite_dir().filter(|d| targets_in(d, &files).iter().any(|t| t.id == target)).ok_or_else(|| ApiError::new("that app was not found"))?;
     suite::send(&dir, APP_ID, &target, &files).map_err(|e| ApiError::new(e.to_string()))
 }
 
@@ -593,11 +601,16 @@ mod tests {
     fn only_exported_files_go_to_the_apps_meant_for_them() {
         let tmp = tempfile::tempdir().unwrap();
         for id in ["cut-forge", "audio-editor", "handbrake-gui"] {
-            suite::register(tmp.path(), id, id, "1.0.0", &["mp4"]).unwrap();
+            suite::register(tmp.path(), id, id, "1.0.0", &["mp4", "mp3"]).unwrap();
         }
-        let ids = |f: &str| targets_in(tmp.path(), &[f.into()]).into_iter().map(|t| t.id).collect::<Vec<_>>();
-        assert_eq!(ids("/v/a.mp4"), ["handbrake-gui"]);
-        assert!(ids("/v/a.mka").is_empty(), "it does not open that");
+        let ids = |files: &[&str]| {
+            let files: Vec<PathBuf> = files.iter().map(PathBuf::from).collect();
+            targets_in(tmp.path(), &files).into_iter().map(|t| t.id).collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&["/v/a.mp4"]), ["handbrake-gui"]);
+        assert_eq!(ids(&["/v/a.MP3", "/v/b.mp3"]), ["audio-editor"]);
+        assert!(ids(&["/v/a.mp4", "/v/a.mp3"]).is_empty(), "no app is meant for both");
+        assert!(ids(&["/v/a.mka"]).is_empty(), "it does not open that");
         let state = AppState::default();
         state.made.lock().unwrap().insert("/v/a.mp4".into());
         assert!(made(&state, &["/v/a.mp4".into()]).is_some());

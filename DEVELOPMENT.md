@@ -61,7 +61,7 @@ The visual design must strictly match the **forge-suite** (Record Smithy and Shr
    - Cutting by text: `transcript.rs` gets single words from `captions::transcribe_words` and looks for the quietest moment near each gap between two words (`cut`). `frontend/src/lib/transcript.ts` turns removed and restored words into ordinary segments and nothing else, so undo, export and projects need not know about it; its tests run with `npm test`. The text is stored as `transcript` in the cut state of sessions and projects.
 7. **Around the window** (shared with the other forge apps):
    - `window.rs` brings back size and position, `open.rs` keeps files from the command line, the file manager or a second start until the frontend takes them (`take_opened`); they go in like dropped files. `MEDIA` there, `VIDEO_EXTENSIONS` in `actions.ts` and `fileAssociations` in `tauri.conf.json` must stay the same list (a test checks it).
-   - `suite.rs` is the same file in every app: do not edit it here. `send_to` passes on only files this app exported.
+   - `suite.rs` is the same file in every app: do not edit it here. `send_to` passes on only files this app exported: videos to Shrink Smithy, sound to Audio Smithy.
    - `finish.rs` decides what happens after an export. `Countdown::default()` never touches the computer; only `run()` puts in `suite::sleep_now`. Never call that in a test.
    - `report.rs` builds the text of "Copy error report"; everything in it goes through `clean`.
 8. **Workflow Integration:**
