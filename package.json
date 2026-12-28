@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "test": "node --experimental-strip-types --no-warnings --test frontend/tests/transcript.test.ts",
+    "test": "node --experimental-strip-types --no-warnings --test frontend/tests/*.test.ts",
     "preview": "vite preview",
     "tauri": "tauri",
     "fetch-ffmpeg": "node scripts/fetch-ffmpeg.mjs"

@@ -78,6 +78,8 @@ pub struct Outcome {
     pub done: usize,
     /// New .srt files.
     pub files: Vec<String>,
+    /// The videos that have captions now, each with its .srt file if it got one.
+    pub made: Vec<(String, Option<String>)>,
     pub cancelled: bool,
     /// Why a file has no captions, or not the kind that was asked for.
     pub notes: Vec<Note>,
@@ -224,8 +226,9 @@ fn track_codec(file: &Path) -> Option<&'static str> {
     }
 }
 
-/// Stream, time and size of every packet, as far as they belong to the first `streams`.
-async fn packets(tools: &Tools, file: &str, streams: usize) -> ApiResult<Vec<(usize, Option<f64>, u64)>> {
+/// Stream, time and size of every packet, as far as they belong to `streams`. They
+/// are numbered by their place there.
+async fn packets(tools: &Tools, file: &str, streams: &[usize]) -> ApiResult<Vec<(usize, Option<f64>, u64)>> {
     let mut cmd = process::command(&tools.ffprobe);
     cmd.args(["-v", "error", "-show_entries", "packet=stream_index,pts_time,size", "-of", "csv=p=0", file]);
     let out = cmd.output().await?;
@@ -234,9 +237,9 @@ async fn packets(tools: &Tools, file: &str, streams: usize) -> ApiResult<Vec<(us
         .lines()
         .filter_map(|l| {
             let mut f = l.split(',');
-            Some((f.next()?.parse().ok()?, f.next()?.parse().ok(), f.next()?.trim().parse().ok()?))
+            let index: usize = f.next()?.parse().ok()?;
+            Some((streams.iter().position(|s| *s == index)?, f.next()?.parse().ok(), f.next()?.trim().parse().ok()?))
         })
-        .filter(|(i, _, _)| *i < streams)
         .collect();
     all.sort_by_key(|p| p.0); // stable: the order within a stream stays
     Ok(all)
@@ -245,45 +248,57 @@ async fn packets(tools: &Tools, file: &str, streams: usize) -> ApiResult<Vec<(us
 /// Puts the captions into the file as a track. The file is replaced only by one
 /// that has all of its packets at the same times.
 async fn add_track(tools: &Tools, file: &str, text: &Captions, cancel: &CancellationToken) -> ApiResult<()> {
-    let path = Path::new(file);
-    let codec = track_codec(path).ok_or_else(|| ApiError::new("this format has no subtitle tracks"))?;
+    copy_with_track(tools, file, text, None, Path::new(file), cancel).await
+}
+
+/// Writes `out`, which is `file` with the captions as another track, or in place of
+/// the subtitle track with the number `instead`. `out` is only written if it has
+/// all other packets at the same times.
+pub async fn copy_with_track(tools: &Tools, file: &str, text: &Captions, instead: Option<usize>, out: &Path, cancel: &CancellationToken) -> ApiResult<()> {
+    let codec = track_codec(out).ok_or_else(|| ApiError::new("this format has no subtitle tracks"))?;
     let info = media::probe_json(&tools.ffprobe, file).await?;
     let streams = info["streams"].as_array().cloned().unwrap_or_default();
-    let subtitles = streams.iter().filter(|s| s["codec_type"] == "subtitle").count();
-    let dir = tempfile_dir(path)?;
+    let kept: Vec<usize> = (0..streams.len()).filter(|i| Some(*i) != instead).collect();
+    let subtitles = kept.iter().filter(|i| streams[**i]["codec_type"] == "subtitle").count();
+    let dir = tempfile_dir(out)?;
     let srt = dir.0.join("captions.srt");
     tokio::fs::write(&srt, text.to_srt()).await?;
-    let new = dir.0.join(format!("new.{}", paths::extension(path)));
+    let new = dir.0.join(format!("new.{}", paths::extension(out)));
     let (srt, new) = (srt.to_string_lossy().into_owned(), new.to_string_lossy().into_owned());
 
     let mut cmd = process::command(&tools.ffmpeg);
-    cmd.args(["-nostdin", "-v", "error", "-n", "-i", file, "-f", "srt", "-i", &srt, "-map", "0", "-map", "1", "-c", "copy"]);
+    cmd.args(["-nostdin", "-v", "error", "-n", "-i", file, "-f", "srt", "-i", &srt, "-map", "0"]);
+    if let Some(old) = instead {
+        cmd.arg("-map").arg(format!("-0:{old}"));
+    }
+    cmd.args(["-map", "1", "-c", "copy"]);
     cmd.arg(format!("-c:s:{subtitles}")).arg(codec);
     cmd.arg(format!("-metadata:s:s:{subtitles}")).arg(format!("language={}", captions::track_language(&text.language)));
     if codec == "mov_text" {
         cmd.args(["-movflags", "+faststart"]);
     }
     let child = cmd.arg(&new).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?;
-    let out = tokio::select! {
+    let done = tokio::select! {
         _ = cancel.cancelled() => return Err(stop()),
-        out = child.wait_with_output() => out?,
+        done = child.wait_with_output() => done?,
     };
-    if !out.status.success() {
-        let log = String::from_utf8_lossy(&out.stderr);
+    if !done.status.success() {
+        let log = String::from_utf8_lossy(&done.stderr);
         return Err(ApiError::new(log.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("ffmpeg failed").to_string()));
     }
-    let (before, after) = (packets(tools, file, streams.len()).await?, packets(tools, &new, streams.len()).await?);
+    let copied: Vec<usize> = (0..kept.len()).collect();
+    let (before, after) = (packets(tools, file, &kept).await?, packets(tools, &new, &copied).await?);
     let same = |a: &(usize, Option<f64>, u64), b: &(usize, Option<f64>, u64)| {
         a.0 == b.0 && a.2 == b.2 && (a.1.unwrap_or(0.0) - b.1.unwrap_or(0.0)).abs() < 0.003
     };
     let tracks = media::probe_json(&tools.ffprobe, &new).await?["streams"].as_array().map_or(0, Vec::len);
-    if before.len() != after.len() || tracks <= streams.len() || !before.iter().zip(&after).all(|(a, b)| same(a, b)) {
+    if before.len() != after.len() || tracks <= kept.len() || !before.iter().zip(&after).all(|(a, b)| same(a, b)) {
         return Err(ApiError::new("the track would have changed the video"));
     }
     if cancel.is_cancelled() {
         return Err(stop());
     }
-    tokio::fs::rename(&new, file).await?;
+    tokio::fs::rename(&new, out).await?;
     Ok(())
 }
 
@@ -343,6 +358,7 @@ pub async fn make(
         };
         let mut as_file = request.file;
         let mut done = false;
+        let mut srt = None;
         if request.track {
             match add_track(tools, file, &text, cancel).await {
                 Ok(()) => done = true,
@@ -358,13 +374,18 @@ pub async fn make(
         if as_file {
             match text.save_next_to(Path::new(file)) {
                 Ok(path) => {
-                    outcome.files.push(path.to_string_lossy().into_owned());
+                    let path = path.to_string_lossy().into_owned();
+                    outcome.files.push(path.clone());
+                    srt = Some(path);
                     done = true;
                 }
                 Err(e) => outcome.notes.push(note(failed(e).message, true)),
             }
         }
-        outcome.done += usize::from(done);
+        if done {
+            outcome.done += 1;
+            outcome.made.push((file.clone(), srt));
+        }
         if cancel.is_cancelled() {
             outcome.cancelled = i + 1 < outputs.len();
             break;
@@ -373,7 +394,7 @@ pub async fn make(
     outcome
 }
 
-async fn hear(
+pub async fn hear(
     tools: &Tools,
     request: &Request,
     model: &Path,
@@ -488,7 +509,7 @@ mod tests {
         };
         for ext in ["mp4", "mkv"] {
             let file = make_file(&dir.path().join(format!("clip-{ext}.{ext}")), VIDEO);
-            let before = packets(&tools, &file, 2).await.unwrap();
+            let before = packets(&tools, &file, &[0, 1]).await.unwrap();
             let size = std::fs::metadata(&file).unwrap().len();
             let got = run(file.clone(), request(true, false), fake).await;
             assert_eq!((got.done, got.notes.len(), got.files.len()), (1, 0, 1));
@@ -497,13 +518,13 @@ mod tests {
             assert_eq!(std::fs::metadata(&file).unwrap().len(), size, "the video is as it was");
 
             let got = run(file.clone(), request(false, true), fake).await;
-            assert_eq!(got, Outcome { done: 1, ..Outcome::default() });
+            assert_eq!(got, Outcome { done: 1, made: vec![(file.clone(), None)], ..Outcome::default() });
             let info = media::probe_json(Path::new("ffprobe"), &file).await.unwrap();
             let s = &info["streams"][2];
             assert_eq!(s["codec_type"].as_str(), Some("subtitle"), "{s}");
             // Newer versions of ffprobe say "ger".
             assert!(matches!(s["tags"]["language"].as_str(), Some("deu" | "ger")), "{s}");
-            assert_eq!(packets(&tools, &file, 2).await.unwrap().len(), before.len());
+            assert_eq!(packets(&tools, &file, &[0, 1]).await.unwrap().len(), before.len());
             // Once more: a second track, and a second .srt next to the first.
             let got = run(file.clone(), request(true, true), fake).await;
             assert_eq!((got.done, got.files.len()), (1, 1));

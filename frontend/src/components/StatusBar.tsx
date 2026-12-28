@@ -6,6 +6,7 @@ import { useStore } from "../lib/store";
 import { cancelExport, copyReport, prepareReport } from "../lib/actions";
 import { copyText } from "../lib/clipboard";
 import { basename, formatMs } from "../lib/format";
+import { useCaptions } from "../lib/captionStore";
 import { ResultActions } from "./ResultActions";
 
 /** Bottom bar: job progress, cancel, and the collapsible ffmpeg log drawer. */
@@ -20,6 +21,7 @@ export function StatusBar() {
   const [open, setOpen] = useState(false);
   const tab = useStore((s) => s.tab);
   const editing = useStore((s) => !!s.media);
+  const captioning = useCaptions((s) => s.editing);
   const advanced = useStore((s) => s.config.mode === "advanced");
   const pct = Math.round((progress?.fraction ?? 0) * 100);
   const isWarning = lastError?.code === "warnings";
@@ -58,7 +60,7 @@ export function StatusBar() {
       <div className="flex h-10 items-center gap-3 px-4">
         {running ? (
           <>
-            <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">{progress?.captions ? t("Captions") : running === "scan" ? t("Scanning") : running === "listen" ? t("Cut by text") : running === "cut" ? t("Exporting") : t("Merging")}</span>
+            <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">{progress?.captions || running === "captions" ? t("Captions") : running === "scan" ? t("Scanning") : running === "listen" ? (tab === "captions" ? t("Captions") : t("Cut by text")) : running === "cut" ? t("Exporting") : t("Merging")}</span>
             <span className="truncate text-[12px]">
               {progress ? (progress.captions ? progress.label : tb(progress.label)) : t("Starting…")}
               {progress && progress.steps > 1 && <span className="num ml-2 text-dim">{progress.captions ? t("file {n} of {total}", { n: progress.step, total: progress.steps }) : t("step {n} of {total}", { n: progress.step, total: progress.steps })}</span>}
@@ -80,7 +82,7 @@ export function StatusBar() {
               {open ? <ChevronDown size={14} strokeWidth={1.5} /> : <ChevronUp size={14} strokeWidth={1.5} />}
             </button>
             {result ? (
-              <ResultActions files={result.files} onDismiss={dismiss} />
+              <ResultActions files={result.files} captions={result.captions} onDismiss={dismiss} />
             ) : (
               <button className="btn icon ghost ml-auto" title={t("Dismiss")} aria-label={t("Dismiss")} onClick={dismiss}>
                 <X size={13} strokeWidth={1.5} />
@@ -94,7 +96,7 @@ export function StatusBar() {
               {result.files.length === 1 ? basename(result.files[0]) : tn(result.files.length, "1 file", "{n} files")}
               <span className="num ml-2 text-dim">{formatMs(result.ms)}</span>
             </span>
-            <ResultActions files={result.files} onDismiss={dismiss} />
+            <ResultActions files={result.files} captions={result.captions} onDismiss={dismiss} />
           </>
         ) : tab === "cut" && editing ? (
           <span className="num text-[11px] text-dim">
@@ -113,6 +115,10 @@ export function StatusBar() {
                 <span className="kbd">⇧</span>+<span className="kbd">←</span>/<span className="kbd">→</span> {t("keyframe")}
               </>
             )}
+          </span>
+        ) : tab === "captions" && captioning ? (
+          <span className="num text-[11px] text-dim">
+            <span className="kbd">{t("Space")}</span> {t("play")} · <span className="kbd">I</span>/<span className="kbd">O</span> {t("start/end at the playhead")} · <span className="kbd">↑</span>/<span className="kbd">↓</span> {t("other caption")}
           </span>
         ) : null}
       </div>

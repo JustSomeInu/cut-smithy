@@ -1,7 +1,7 @@
 // Shapes shared with the Rust backend (serde snake_case) plus UI-only models.
 
 export type Mode = "simple" | "advanced";
-export type Tab = "cut" | "merge";
+export type Tab = "cut" | "merge" | "captions";
 /** What the backend is busy with: an export, an auto split scan, or writing down the speech. */
 export type Job = Tab | "scan" | "listen";
 /** Cut on the very frame, encoding a little, or copy from a keyframe. */
@@ -262,6 +262,8 @@ export interface CaptionInfo {
 export interface CaptionOutcome {
   done: number;
   files: string[];
+  /** The videos that have captions now, each with its .srt file if it got one. */
+  made: [string, string | null][];
   cancelled: boolean;
   notes: { file: string; text: string; failed: boolean }[];
 }
@@ -294,6 +296,8 @@ export interface AppConfig {
   waveform: boolean;
   when_finished: WhenFinished;
   captions: CaptionSettings;
+  /** Looks of captions drawn into the picture; used in Advanced. */
+  caption_style: CaptionStyle;
   /** The view that was open last. */
   tab: Tab;
 }
@@ -339,4 +343,34 @@ export interface LoadedProject {
   data: unknown;
   /** Where each source was, and where it is now. */
   sources: { stored: string; found: string | null }[];
+}
+
+/** Where the captions of the Captions tab came from. */
+export type CaptionOrigin = { kind: "file"; path: string } | { kind: "track"; index: number };
+
+/** Captions as the backend reads and writes them. */
+export interface CaptionList {
+  /** Two-letter code, or "und". */
+  language: string;
+  cues: { start: number; end: number; text: string }[];
+}
+
+/** An .srt file, drawn into the picture, or a subtitle track. */
+export type CaptionHow = "file" | "burn" | "track";
+
+export interface CaptionStyle {
+  size: "small" | "medium" | "large";
+  top: boolean;
+  /** On a dark box and not with an outline. */
+  box: boolean;
+}
+
+export interface CaptionExport {
+  input: string;
+  captions: CaptionList;
+  how: Exclude<CaptionHow, "file">;
+  style: CaptionStyle;
+  /** The track the captions came from; the new one takes its place. */
+  track: number | null;
+  output_dir: string | null;
 }

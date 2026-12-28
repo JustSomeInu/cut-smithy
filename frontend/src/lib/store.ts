@@ -142,7 +142,7 @@ interface State {
   progress: JobProgress | null;
   lastError: ApiError | null;
   /** Files of the last export, until they are dismissed or the next one starts. */
-  result: { files: string[]; ms: number } | null;
+  result: { files: string[]; ms: number; captions: [string, string | null][] } | null;
   setResult: (r: State["result"]) => void;
   toast: ToastData | null;
   setRunning: (r: Job | null) => void;

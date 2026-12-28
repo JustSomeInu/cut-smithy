@@ -13,6 +13,7 @@ use tauri_plugin_opener::OpenerExt;
 use tokio::sync::RwLock;
 use tokio_util::sync::CancellationToken;
 
+use crate::caption_editor::{self, Edited};
 use crate::config;
 use crate::detect::{self, DetectRequest};
 use crate::error::{ApiError, ApiResult};
@@ -332,7 +333,13 @@ async fn run_job(app: AppHandle, state: State<'_, AppState>, finish: Option<When
         Ok(result)
     })
     .await;
-    let ended = match &done {
+    ended(&app, &state, finish, &done);
+    done
+}
+
+/// After a job: remember its files, and do what the user wants to happen then.
+fn ended(app: &AppHandle, state: &AppState, finish: Option<WhenFinished>, done: &ApiResult<JobResult>) {
+    let how = match done {
         Ok(r) => {
             let first = r.outputs.first().map(PathBuf::from);
             match &r.captions {
@@ -344,13 +351,12 @@ async fn run_job(app: AppHandle, state: State<'_, AppState>, finish: Option<When
         Err(e) if e.code.as_deref() == Some("cancelled") => Ended::Cancelled,
         Err(_) => Ended::Failed,
     };
-    if let (Ok(r), Ok(mut made)) = (&done, state.made.lock()) {
+    if let (Ok(r), Ok(mut made)) = (done, state.made.lock()) {
         made.extend(r.outputs.iter().map(PathBuf::from));
     }
-    finish::ended(&app, finish.unwrap_or_default(), &ended, |folder| {
+    finish::ended(app, finish.unwrap_or_default(), &how, |folder| {
         let _ = app.opener().open_path(folder.to_string_lossy(), None::<&str>);
     });
-    done
 }
 
 /// Scene changes, black sections or silence, for splitting automatically.
@@ -389,6 +395,81 @@ pub async fn run_cut(app: AppHandle, state: State<'_, AppState>, request: CutReq
 #[tauri::command]
 pub async fn run_merge(app: AppHandle, state: State<'_, AppState>, request: MergeRequest, finish: Option<WhenFinished>, captions: Option<subtitles::Request>) -> ApiResult<JobResult> {
     run_job(app, state, finish, captions, |engine| merge::plan_merge(&request, engine)).await
+}
+
+// ---------------------------------------------------------- caption editor
+
+/// The captions that are there for a video, if any.
+#[tauri::command]
+pub async fn find_captions(state: State<'_, AppState>, path: String) -> ApiResult<Option<caption_editor::Found>> {
+    let tools = state.tools().await?;
+    let info = media::probe(&tools.ffprobe, &path).await?;
+    Ok(caption_editor::find(&tools, &info).await)
+}
+
+#[tauri::command]
+pub async fn read_captions(path: String) -> ApiResult<Vec<caption_editor::Line>> {
+    blocking(move || caption_editor::read_file(Path::new(&path))).await?
+}
+
+/// Turn the speech of a video into captions, without saving them.
+#[tauri::command]
+pub async fn make_captions(app: AppHandle, state: State<'_, AppState>, path: String, request: subtitles::Request) -> ApiResult<Edited> {
+    let model = request.validate()?;
+    finish::stop(&app);
+    exclusive(&state, |tools, token| async move {
+        let show = move |label: &str, fraction: f64| {
+            let _ = app.emit(jobs::PROGRESS_EVENT, Progress { step: 1, steps: 1, label: label.into(), fraction, speed: None, captions: false });
+        };
+        show("Reading the sound", 0.0);
+        let heard = subtitles::hear(&tools, &request, &model, &path, &token, subtitles::recognise, move |f| show("Writing down the speech", f)).await?;
+        heard.map(Edited::from).ok_or_else(|| ApiError::new("the file has no sound"))
+    })
+    .await
+}
+
+/// Save an .srt file and return its path. `target` is the one being edited.
+#[tauri::command]
+pub async fn save_captions(video: String, target: Option<String>, captions: Edited) -> ApiResult<String> {
+    blocking(move || caption_editor::save_file(Path::new(&video), target.as_deref().map(Path::new), &captions).map(|p| p.to_string_lossy().into_owned())).await?
+}
+
+/// Make a copy of a video with the captions as a track or drawn into the picture.
+#[tauri::command]
+pub async fn run_captions(app: AppHandle, state: State<'_, AppState>, request: caption_editor::Request, finish: Option<WhenFinished>) -> ApiResult<JobResult> {
+    if request.how == caption_editor::How::Burn {
+        let tools = state.tools().await?;
+        if !caption_editor::can_burn(&tools).await {
+            return Err(ApiError::new("this ffmpeg cannot draw captions; choose another one in Settings or save the captions another way"));
+        }
+        let info = media::probe(&tools.ffprobe, &request.input).await?;
+        return run_job(app, state, finish, None, |engine| caption_editor::plan_burn(&request, &info, engine)).await;
+    }
+    finish::stop(&app);
+    let started = std::time::Instant::now();
+    let app2 = app.clone();
+    let done = exclusive(&state, |tools, token| async move {
+        let label = "Copying the video with its captions".to_string();
+        let _ = app2.emit(jobs::PROGRESS_EVENT, Progress { step: 1, steps: 1, label, fraction: 0.0, speed: None, captions: false });
+        let out = caption_editor::save_track(&tools, &request, &token).await?;
+        let outputs = vec![out.to_string_lossy().into_owned()];
+        Ok(JobResult { outputs, ms: started.elapsed().as_millis() as u64, warnings: String::new(), inexact: Vec::new(), captions: None })
+    })
+    .await;
+    ended(&app, &state, finish, &done);
+    done
+}
+
+/// Unsaved captions of a video.
+#[tauri::command]
+pub async fn load_caption_draft(path: String) -> ApiResult<Option<Value>> {
+    blocking(move || caption_editor::load_draft(&path)).await
+}
+
+/// Remember unsaved captions; `null` forgets them.
+#[tauri::command]
+pub async fn save_caption_draft(path: String, data: Option<Value>) -> ApiResult<()> {
+    blocking(move || project::save_session(&caption_editor::drafts_dir(), &path, data)).await?
 }
 
 #[tauri::command]
@@ -434,6 +515,7 @@ pub async fn save_session(path: String, data: Option<Value>) -> ApiResult<()> {
 pub async fn clear_sessions() -> ApiResult<usize> {
     blocking(|| {
         waveform::clear_cache(&paths::waveforms_dir());
+        project::clear_sessions(&caption_editor::drafts_dir());
         project::clear_sessions(&paths::sessions_dir())
     })
     .await

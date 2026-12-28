@@ -14,6 +14,7 @@
 - **Genaue Schnitte:** Nur die wenigen Bilder am Schnitt werden neu berechnet, der Rest wird unverändert kopiert.
 - **Verbinden:** ganze Dateien oder Teile verschiedener Videos, in beliebiger Reihenfolge.
 - **Untertitel** aus der Sprache im Video, und **Nach Text schneiden**: Wörter aus dem Text entfernen, und sie verschwinden aus dem Video.
+- **Untertitel bearbeiten:** Der Bereich **Untertitel** berichtigt Text und Zeiten, zum Beispiel nach einem Export mit **Untertitel bearbeiten**. Danach als `.srt`-Datei speichern oder fest ins Bild zeichnen. Das geöffnete Video bleibt unverändert.
 - **Drehen** ohne Qualitätsverlust, Einzelbild als PNG speichern, Wellenform des Tons unter den Abschnitten.
 - **Projekte:** Video, Abschnitte, Liste und Einstellungen in einer `.cutforge`-Datei speichern. Die Videos selbst stecken nicht darin.
 
@@ -57,6 +58,12 @@ die `.AppImage` austauschen. Einstellungen bleiben erhalten.
 
 **Verbinden:** den Bereich **Verbinden** öffnen, Clips hinzufügen und in die richtige Reihenfolge ziehen. Die App sagt,
 ob sie verlustfrei zusammenpassen oder erst umgewandelt werden müssen.
+
+**Untertitel berichtigen**
+
+1. Den Bereich **Untertitel** öffnen und das Video hineinziehen. Hat es noch keine Untertitel, **Aus Sprache erstellen** drücken.
+2. Einen Untertitel anklicken, den Text berichtigen und Beginn und Ende eintippen, mit den Pfeilknöpfen setzen oder auf der Zeitleiste ziehen.
+3. **Eigene Datei** oder **Fest im Bild** wählen und speichern.
 
 ## Einstellungen erklärt
 
@@ -102,6 +109,19 @@ ob sie verlustfrei zusammenpassen oder erst umgewandelt werden müssen.
 | .srt-Datei, Spur im Video (Erweitert) | Eine Textdatei neben dem Video oder Untertitel darin, die sich ein- und ausschalten lassen. |
 | Ins Englische übersetzen (Erweitert) | Schreibt die Untertitel auf Englisch. Mit Groß (Turbo) nicht möglich. |
 
+### Untertitel bearbeiten
+
+| Einstellung | Bedeutung |
+| --- | --- |
+| Beginn, Ende | Wann der Untertitel zu sehen ist. Die Pfeilknöpfe übernehmen die aktuelle Stelle im Video. Ein Nachbar, der sich überschneiden würde, macht Platz. |
+| Teilen, Verbinden | Macht zwei Untertitel aus einem, an der angeklickten Stelle im Text, oder verbindet ihn mit dem nächsten. |
+| Ersetzen (Erweitert) | Ersetzt ein Wort in allen Untertiteln, etwa einen falsch verstandenen Namen. Hinter dem Knopf über der Liste. |
+| Alle verschieben (s) (Erweitert) | Zeigt alle Untertitel früher oder später. Hinter demselben Knopf. |
+| Eigene Datei | Speichert eine `.srt`-Datei neben dem Video. Stammen die Untertitel aus einer `.srt`-Datei, wird diese aktualisiert; andere Dateien werden nie ersetzt. |
+| Fest im Bild | Macht ein neues Video, `Name-captions`, in dem die Untertitel immer zu sehen sind. Das Bild wird neu berechnet, das dauert etwas; der Ton wird möglichst kopiert. |
+| Spur (Erweitert) | Macht eine Kopie des Videos mit Untertiteln, die sich ein- und ausschalten lassen, ohne Neuberechnung. |
+| S, M, L, Oben, Kasten (Erweitert) | Schriftgröße, Platz und Hintergrund für **Fest im Bild**. Die Vorschau zeigt das Ergebnis. |
+
 ### Das Fenster Einstellungen
 
 | Einstellung | Bedeutung |
@@ -110,7 +130,7 @@ ob sie verlustfrei zusammenpassen oder erst umgewandelt werden müssen.
 | Akzentfarbe | Die Farbe von Knöpfen und Marken. |
 | Videowerkzeuge | Welches ffmpeg die Arbeit macht. Es ist in der App enthalten, hier muss nichts geändert werden. |
 | Wellenform in der Zeitleiste anzeigen | Zeichnet den Ton unter die Abschnitte. Anfangs an. |
-| Abschnitte beim erneuten Öffnen wiederherstellen | Bringt frühere Abschnitte zurück. Anfangs an. **Gemerkte löschen** vergisst alle. |
+| Abschnitte beim erneuten Öffnen wiederherstellen | Bringt frühere Abschnitte und ungespeicherte Untertitel zurück. Anfangs an. **Gemerkte löschen** vergisst alle. |
 | Wenn fertig (Erweitert) | Einen Ton abspielen, den Ordner öffnen oder den Computer in den Ruhezustand versetzen. Anfangs alles aus. |
 
 ### Tastatur
@@ -126,7 +146,9 @@ ob sie verlustfrei zusammenpassen oder erst umgewandelt werden müssen.
 | `C` | Bild speichern |
 | `Strg/⌘+E` | Exportieren oder verbinden |
 | `Strg/⌘+Z` | Rückgängig, mit `Umschalt` wiederholen |
-| `Strg/⌘+S` | Projekt speichern |
+| `Strg/⌘+S` | Projekt speichern, im Bereich Untertitel die `.srt`-Datei |
+| `I` / `O`, `↑` / `↓` | Im Bereich Untertitel: Beginn oder Ende setzen, zum vorigen oder nächsten gehen |
+| `Strg/⌘+Eingabe` | Beim Schreiben eines Untertitels: zum nächsten gehen |
 
 ## Gut zu wissen
 

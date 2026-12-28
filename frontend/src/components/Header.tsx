@@ -1,7 +1,9 @@
-import { Combine, FilePlus2, Scissors, Settings, X } from "lucide-react";
+import { Captions, Combine, FilePlus2, Scissors, Settings, X } from "lucide-react";
 import { t } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { pickMedia, pickMergeFiles } from "../lib/actions";
+import { closeCaptions, pickCaptionVideo } from "../lib/captionActions";
+import { useCaptions } from "../lib/captionStore";
 import { formatBytes, formatDuration } from "../lib/format";
 import { LanguageSelect } from "./LanguageSelect";
 import { UpdateNotice } from "./UpdateNotice";
@@ -17,7 +19,9 @@ export function Header({ loaded, onSettings }: { loaded: boolean; onSettings: ()
   const language = useStore((s) => s.config.language);
   const tab = useStore((s) => s.tab);
   const setTab = useStore((s) => s.setTab);
-  const media = useStore((s) => s.media);
+  const cutting = useStore((s) => s.media);
+  const captioned = useCaptions((s) => s.media);
+  const media = tab === "cut" ? cutting : tab === "captions" ? captioned : null;
   const tools = useStore((s) => s.tools);
   const running = useStore((s) => s.running);
   const mergeCount = useStore((s) => s.mergeItems.length);
@@ -60,6 +64,7 @@ export function Header({ loaded, onSettings }: { loaded: boolean; onSettings: ()
             [
               ["cut", t("Cut"), Scissors],
               ["merge", t("Merge"), Combine],
+              ["captions", t("Captions"), Captions],
             ] as [Tab, string, typeof Scissors][]
           ).map(([t, label, Icon]) => (
             <button key={t} type="button" role="radio" aria-checked={tab === t} onClick={() => setTab(t)} className="!flex items-center gap-1.5 !px-3">
@@ -69,8 +74,8 @@ export function Header({ loaded, onSettings }: { loaded: boolean; onSettings: ()
           ))}
         </div>
         <span className="mx-1 h-5 w-px bg-line" />
-        {tab === "cut" ? (
-          <button className="btn" onClick={pickMedia} disabled={!!running || !ready} title={t("Open a file (Ctrl/⌘+O)")}>
+        {tab !== "merge" ? (
+          <button className="btn" onClick={tab === "cut" ? pickMedia : pickCaptionVideo} disabled={!!running || !ready} title={t("Open a file (Ctrl/⌘+O)")}>
             <FilePlus2 {...ICON} /> {t("Open")}
           </button>
         ) : (
@@ -78,7 +83,7 @@ export function Header({ loaded, onSettings }: { loaded: boolean; onSettings: ()
             <FilePlus2 {...ICON} /> {t("Add clips")}
           </button>
         )}
-        {tab === "cut" && media && (
+        {media && (
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate text-[12.5px] font-semibold" title={media.path}>
               {media.name}
@@ -86,12 +91,12 @@ export function Header({ loaded, onSettings }: { loaded: boolean; onSettings: ()
             <span className="badge">{media.format_name.split(",")[0]}</span>
             <span className="badge num">{formatDuration(media.duration)}</span>
             <span className="badge num">{formatBytes(media.size)}</span>
-            <button className="btn icon ghost" onClick={closeMedia} disabled={!!running} title={t("Close file")}>
+            <button className="btn icon ghost" onClick={tab === "cut" ? closeMedia : closeCaptions} disabled={!!running} title={t("Close file")}>
               <X {...ICON} />
             </button>
           </div>
         )}
-        <ProjectBar disabled={!!running || !ready} />
+        {tab !== "captions" && <ProjectBar disabled={!!running || !ready} />}
       </div>
     </header>
   );

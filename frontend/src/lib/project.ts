@@ -3,7 +3,7 @@
 // another version, or belong to a file that has changed.
 
 import { packTranscript, unpackTranscript, type StoredTranscript, type Transcript } from "./transcript";
-import type { AppConfig, ConvertSettings, CutMethod, CutMode, MediaInfo, MergeItem, MergeMethod, MergeStreams, Quality, Segment } from "./types";
+import type { AppConfig, ConvertSettings, CutMethod, CutMode, MediaInfo, MergeItem, MergeMethod, MergeStreams, Quality, Segment, Tab } from "./types";
 
 type Raw = Record<string, unknown>;
 const isObject = (v: unknown): v is Raw => !!v && typeof v === "object" && !Array.isArray(v);
@@ -94,7 +94,7 @@ export interface Project {
 }
 
 interface Workspace extends CutWorkspace {
-  tab: Project["tab"];
+  tab: Tab;
   mergeItems: MergeItem[];
   mergeMethod: MergeMethod;
   mergeConvert: ConvertSettings;
@@ -112,7 +112,8 @@ export function readProject(s: Workspace): Project {
     cut: cut && s.media && { source: source(s.media.path), ...cut },
     merge: { clips, method: s.mergeMethod, convert: s.mergeConvert, container: s.config.merge_container, streams: s.config.merge_streams },
     sources: paths.map((path) => ({ path })),
-    tab: s.tab,
+    // Captions are not part of a project.
+    tab: s.tab === "merge" ? "merge" : "cut",
     mode: s.config.mode,
     output_dir: s.config.output_dir,
     snap_keyframes: s.config.snap_keyframes,

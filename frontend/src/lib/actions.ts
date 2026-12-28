@@ -12,6 +12,8 @@ import { equalPoints, keepBetween, splitAt } from "./autosplit";
 import { copyKey, prevKeyframe } from "./keyframes";
 import { copyText } from "./clipboard";
 import { captionRequest, chooseModel } from "./captions";
+import { dropOnCaptions } from "./captionActions";
+import { useCaptions } from "./captionStore";
 import { packTranscript, removeTime, restoreTime, spanTime, unpackTranscript, type Span } from "./transcript";
 import { beginSession } from "./session";
 import { isProject, openProject } from "./projectActions";
@@ -21,7 +23,7 @@ export const VIDEO_EXTENSIONS = [
   "mp3", "m4a", "aac", "flac", "wav", "ogg", "opus", "mka",
 ];
 // Linux (GTK) file filters are case-sensitive.
-const DIALOG_EXTENSIONS = [...VIDEO_EXTENSIONS, ...VIDEO_EXTENSIONS.map((e) => e.toUpperCase())];
+export const DIALOG_EXTENSIONS = [...VIDEO_EXTENSIONS, ...VIDEO_EXTENSIONS.map((e) => e.toUpperCase())];
 
 const get = useStore.getState;
 
@@ -155,6 +157,7 @@ export async function handleDrop(paths: string[]) {
   const project = paths.find(isProject);
   if (project) return openProject(project);
   const media = paths.filter((p) => VIDEO_EXTENSIONS.includes(p.split(".").pop()?.toLowerCase() ?? ""));
+  if (get().tab === "captions") return dropOnCaptions(paths, media);
   const list = media.length ? media : paths;
   if (!list.length) return;
   if (get().tab === "merge" || list.length > 1) {
@@ -170,7 +173,11 @@ export async function takeOpened() {
   const files = await ipc.takeOpened();
   if (!files.length) return;
   if (get().running || get().relink) get().notify(t("Finish or cancel what is running, then open the file again."), "error");
-  else await handleDrop(files);
+  else {
+    // They were sent to be cut.
+    if (get().tab === "captions") get().setTab("cut");
+    await handleDrop(files);
+  }
 }
 
 /** What helps to find the cause of an error, without private data. It is made when the
@@ -179,6 +186,7 @@ let report: { error: ApiError; text: Promise<string> } | null = null;
 
 export function prepareReport(error: ApiError) {
   const s = get();
+  const captions = useCaptions.getState();
   const names = [...s.segments, ...s.mergeItems].flatMap((x) => (x.label ? [x.label] : []));
   const text = ipc.errorReport({
     message: error.message,
@@ -188,9 +196,9 @@ export function prepareReport(error: ApiError) {
       ["View", s.tab],
       ["Format", (s.tab === "cut" ? s.config.container : s.config.merge_container) || "same as source"],
       ["Cuts", cutsExactly(s.config) ? "exact" : "keyframes"],
-      ["Streams", (s.tab === "cut" ? (s.media?.streams ?? []) : (s.mergeItems[0]?.info?.streams ?? [])).map((x) => x.codec).join(", ")],
+      ["Streams", (s.tab === "captions" ? (captions.media?.streams ?? []) : s.tab === "cut" ? (s.media?.streams ?? []) : (s.mergeItems[0]?.info?.streams ?? [])).map((x) => x.codec).join(", ")],
     ],
-    files: [...new Set([...(s.media ? [s.media.path] : []), ...s.mergeItems.map((m) => m.path), ...(s.config.output_dir ? [s.config.output_dir] : []), ...names])],
+    files: [...new Set([...(s.media ? [s.media.path] : []), ...s.mergeItems.map((m) => m.path), ...(captions.media ? [captions.media.path] : []), ...(captions.origin?.kind === "file" ? [captions.origin.path] : []), ...(s.config.output_dir ? [s.config.output_dir] : []), ...names])],
   });
   text.catch(() => {});
   report = { error, text };
@@ -258,11 +266,11 @@ export function hasSound(tab: Tab, s = get()): boolean {
 }
 
 /** Advanced settings do nothing while Simple mode hides them. */
-const whenFinished = () => (get().config.mode === "advanced" ? get().config.when_finished : null);
+export const whenFinished = () => (get().config.mode === "advanced" ? get().config.when_finished : null);
 
 function finished({ outputs, ms, warnings, inexact, captions }: JobResult) {
   // Shown in the status bar, where it is not in the way.
-  get().setResult({ files: outputs, ms });
+  get().setResult({ files: outputs, ms, captions: captions?.made ?? [] });
   get().closeToast();
   const notes = captions?.notes.map((n) => `${basename(n.file)}: ${n.text}`) ?? [];
   const failed = captions?.notes.some((n) => n.failed);
@@ -279,7 +287,7 @@ function finished({ outputs, ms, warnings, inexact, captions }: JobResult) {
   else if (warnings) get().setError({ message: N("The export is finished, with warnings from ffmpeg"), code: "warnings", details: warnings });
 }
 
-async function runJob(kind: "cut" | "merge", run: () => Promise<JobResult>) {
+export async function runJob(kind: Tab, run: () => Promise<JobResult>) {
   const s = get();
   if (s.running) return;
   s.setRunning(kind);
