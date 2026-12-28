@@ -25,7 +25,7 @@ English · [Deutsch](README.de.md)
 - **Merge:** join whole files, or segments of different videos sent over with **Add to Merge**, in any order. The app checks up front that codecs, resolution, frame rate and audio formats match. If they do, the join is lossless, without gaps in the picture and with the sound in sync. If they do not, choose **Convert** to re-encode every clip to H.264 and AAC with one size and frame rate.
 - **Language:** English or German. The app follows the system; the menu at the top right changes it.
 - **Open with:** open media files and `.cutforge` projects from the file manager; a running window takes them over. The app offers itself for media files, but never as the default.
-- **After an export:** show the file in its folder, or send it to Shrink Smithy if that is installed. In Advanced mode, Settings can also play a sound, open the folder or put the computer to sleep when an export is finished. Sleep comes after a 30-second countdown that can be cancelled, and not after a failed export.
+- **After an export:** show the file in its folder, or send a video to Shrink Smithy and sound to Audio Smithy if these are installed. In Advanced mode, Settings can also play a sound, open the folder or put the computer to sleep when an export is finished. Sleep comes after a 30-second countdown that can be cancelled, and not after a failed export.
 - **Copy error report:** when an export fails, copy a text for asking for help. It leaves out file names, your home folder and passwords, and nothing is sent anywhere.
 
 ## Download

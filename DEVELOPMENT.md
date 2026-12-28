@@ -63,7 +63,7 @@ The visual design must strictly match the **forge-suite** (Record Smithy and Shr
    - Captions are drawn with libass and `assets/fonts/captions.ttf`: Inter at weight 600, cut down to Latin, Greek and Cyrillic, under a name of its own. The preview in `CaptionPlayer.tsx` uses the same font; sizes and margins there and in `to_ass` must stay the same.
 7. **Around the window** (shared with the other forge apps):
    - `window.rs` brings back size and position, `open.rs` keeps files from the command line, the file manager or a second start until the frontend takes them (`take_opened`); they go in like dropped files. `MEDIA` there, `VIDEO_EXTENSIONS` in `actions.ts` and `fileAssociations` in `tauri.conf.json` must stay the same list (a test checks it).
-   - `suite.rs` is the same file in every app: do not edit it here. `send_to` passes on only files this app exported.
+   - `suite.rs` is the same file in every app: do not edit it here. `send_to` passes on only files this app exported: videos to Shrink Smithy, sound to Audio Smithy.
    - `finish.rs` decides what happens after an export. `Countdown::default()` never touches the computer; only `run()` puts in `suite::sleep_now`. Never call that in a test.
    - `report.rs` builds the text of "Copy error report"; everything in it goes through `clean`.
 8. **Workflow Integration:**
