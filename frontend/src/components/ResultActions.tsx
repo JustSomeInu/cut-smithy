@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronUp, FolderOpen, Send, X } from "lucide-react";
+import { Captions, ChevronUp, FolderOpen, Send, X } from "lucide-react";
 import { t } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import * as ipc from "../lib/ipc";
-import { dirname } from "../lib/format";
+import { openCaptions } from "../lib/captionActions";
+import { basename, dirname } from "../lib/format";
 import type { SendTarget } from "../lib/types";
 
 /** What can be done with the files of the last export. */
-export function ResultActions({ files, onDismiss }: { files: string[]; onDismiss: () => void }) {
+export function ResultActions({ files, captions, onDismiss }: { files: string[]; captions: [string, string | null][]; onDismiss: () => void }) {
   const notify = useStore((s) => s.notify);
   const [targets, setTargets] = useState<SendTarget[]>([]);
   const [menu, setMenu] = useState(false);
@@ -41,6 +42,23 @@ export function ResultActions({ files, onDismiss }: { files: string[]; onDismiss
 
   return (
     <div className="ml-auto flex flex-none items-center gap-2">
+      {captions.length === 1 && (
+        <button className="btn" onClick={() => openCaptions(...captions[0])} title={t("Correct the text and timing of the captions")}>
+          <Captions size={13} strokeWidth={1.5} /> {t("Edit captions")}
+        </button>
+      )}
+      {captions.length > 1 && (
+        <select className="select !w-[180px]" value="" onChange={(e) => openCaptions(...captions[Number(e.target.value)])} title={t("Correct the text and timing of the captions")} aria-label={t("Edit captions")}>
+          <option value="" disabled>
+            {t("Edit captions")}
+          </option>
+          {captions.map(([video], i) => (
+            <option key={video} value={i}>
+              {basename(video)}
+            </option>
+          ))}
+        </select>
+      )}
       <button className="btn" onClick={() => ipc.revealPath(files[0]).catch(() => ipc.openPath(dirname(files[0])))}>
         <FolderOpen size={13} strokeWidth={1.5} /> {t("Show in folder")}
       </button>

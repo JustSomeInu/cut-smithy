@@ -18,6 +18,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   waveform: true,
   when_finished: { sound: false, open_folder: false, sleep: false },
   captions: { enabled: false, language: null, model: "small", translate: false, file: true, track: false },
+  caption_style: { size: "medium", top: false, box: false },
   tab: "cut",
 };
 
@@ -37,7 +38,7 @@ function switches<T extends object>(from: unknown, to: T) {
 
 /** Load a stored config over the defaults, field by field. */
 export function mergeConfig(stored: Record<string, unknown>): AppConfig {
-  const c: AppConfig = { ...DEFAULT_CONFIG, merge_streams: { ...DEFAULT_CONFIG.merge_streams }, captions: { ...DEFAULT_CONFIG.captions }, when_finished: { ...DEFAULT_CONFIG.when_finished } };
+  const c: AppConfig = { ...DEFAULT_CONFIG, merge_streams: { ...DEFAULT_CONFIG.merge_streams }, captions: { ...DEFAULT_CONFIG.captions }, when_finished: { ...DEFAULT_CONFIG.when_finished }, caption_style: { ...DEFAULT_CONFIG.caption_style } };
   if (stored.mode === "simple" || stored.mode === "advanced") c.mode = stored.mode;
   if (stored.language === "en" || stored.language === "de") c.language = stored.language;
   if (typeof stored.update_notice === "boolean") c.update_notice = stored.update_notice;
@@ -57,6 +58,9 @@ export function mergeConfig(stored: Record<string, unknown>): AppConfig {
   switches(stored.merge_streams, c.merge_streams);
   switches(stored.when_finished, c.when_finished);
   switches(stored.captions, c.captions);
+  switches(stored.caption_style, c.caption_style);
+  const size = (stored.caption_style as { size?: unknown } | undefined)?.size;
+  if (size === "small" || size === "large") c.caption_style.size = size;
   const captions = (stored.captions ?? {}) as Record<string, unknown>;
   if (typeof captions.language === "string") c.captions.language = captions.language;
   if (typeof captions.model === "string") c.captions.model = captions.model;

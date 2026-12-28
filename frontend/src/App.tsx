@@ -9,6 +9,8 @@ import { applyAccent } from "./lib/accent";
 import { player } from "./lib/player";
 import { exportCut, exportMerge, handleDrop, pickMedia, saveFrame, takeOpened } from "./lib/actions";
 import { loadSpeech } from "./lib/captions";
+import { captionKey, exportCaptions, pickCaptionVideo, saveCaptionFile, watchCaptions } from "./lib/captionActions";
+import { useCaptions } from "./lib/captionStore";
 import { playSound } from "./lib/finish";
 import { pickProject, saveProject } from "./lib/projectActions";
 import { settingsToStore, watchSession } from "./lib/session";
@@ -17,6 +19,7 @@ import { markIn, markOut, seek, splitAtPlayhead, stepFrames, stepKeyframe, stepS
 
 import { Header } from "./components/Header";
 import { CutView } from "./components/CutView";
+import { CaptionView } from "./components/CaptionView";
 import { MergeView } from "./components/MergeView";
 import { StatusBar } from "./components/StatusBar";
 import { SettingsModal } from "./components/SettingsModal";
@@ -74,6 +77,7 @@ export default function App() {
 
   useEffect(() => (ipc.isTauri() ? watchSession() : undefined), []);
   useEffect(() => (ipc.isTauri() ? watchWaveform() : undefined), []);
+  useEffect(() => (ipc.isTauri() ? watchCaptions() : undefined), []);
 
   // ------------------------------------------------------- drag & drop
   const ready = !!tools?.ffmpeg && !!tools?.ffprobe;
@@ -118,7 +122,10 @@ export default function App() {
         e.preventDefault();
         const redo = key === "y" || e.shiftKey;
         if (st.running) return;
-        if (st.tab === "merge") (redo ? st.redoMerge : st.undoMerge)();
+        if (st.tab === "captions") {
+          const { undo, redo: again } = useCaptions.getState();
+          (redo ? again : undo)();
+        } else if (st.tab === "merge") (redo ? st.redoMerge : st.undoMerge)();
         else if (st.media) (redo ? st.redo : st.undo)();
         return;
       }
@@ -127,20 +134,22 @@ export default function App() {
         if (e.repeat) return;
         // A name that is being typed is part of the project once the field is left.
         if (isTextField(e.target)) (e.target as HTMLElement).blur();
-        saveProject(e.shiftKey);
+        if (st.tab === "captions") saveCaptionFile();
+        else saveProject(e.shiftKey);
         return;
       }
       if (isTyping(e.target)) return;
       if (mod && e.key.toLowerCase() === "o") {
         e.preventDefault();
-        if (!st.running) (e.shiftKey ? pickProject : pickMedia)();
+        if (!st.running) (e.shiftKey ? pickProject : st.tab === "captions" ? pickCaptionVideo : pickMedia)();
         return;
       }
       if (mod && e.key.toLowerCase() === "e") {
         e.preventDefault();
-        if (!st.running) (st.tab === "cut" ? exportCut() : exportMerge());
+        if (!st.running) (st.tab === "cut" ? exportCut() : st.tab === "merge" ? exportMerge() : exportCaptions());
         return;
       }
+      if (st.tab === "captions" && captionKey(e)) return e.preventDefault();
       if (mod || st.tab !== "cut" || !st.media) return;
       const advanced = st.config.mode === "advanced";
       const handled = (() => {
@@ -221,14 +230,14 @@ export default function App() {
     <div className="flex h-full flex-col">
       <Header loaded={loaded} onSettings={() => setSettings(true)} />
       <main className="flex min-h-0 flex-1 flex-col">
-        {tools && !ready ? <SetupCard onSettings={() => setSettings(true)} /> : tab === "cut" ? <CutView /> : <MergeView />}
+        {tools && !ready ? <SetupCard onSettings={() => setSettings(true)} /> : tab === "cut" ? <CutView /> : tab === "merge" ? <MergeView /> : <CaptionView />}
       </main>
       <StatusBar />
       {settings && <SettingsModal onClose={() => setSettings(false)} />}
       <RelinkModal />
-      <DropOverlay visible={dragging} merge={tab === "merge"} />
+      <DropOverlay visible={dragging} tab={tab} />
       <SleepCountdown />
-      <Toast toast={toast} onClose={closeToast} />
+      <Toast toast={toast} top={tab === "captions"} onClose={closeToast} />
     </div>
   );
 }

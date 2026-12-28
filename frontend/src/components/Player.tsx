@@ -19,6 +19,7 @@ import {
 import { t } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { player } from "../lib/player";
+import { usePlayback, type Sink } from "../lib/playback";
 import * as ipc from "../lib/ipc";
 import { saveFrame } from "../lib/actions";
 import { formatTime, frameSeek, mainVideo } from "../lib/format";
@@ -35,8 +36,7 @@ const turnedStyle = (degrees: number) => ({
 });
 
 /** Frames rendered by ffmpeg for containers the webview cannot decode. */
-function FallbackFrame({ path, fps }: { path: string; fps: number | null }) {
-  const time = useStore((s) => s.time);
+export function FallbackFrame({ path, fps, time }: { path: string; fps: number | null; time: number }) {
   const [src, setSrc] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
@@ -60,6 +60,12 @@ function FallbackFrame({ path, fps }: { path: string; fps: number | null }) {
   );
 }
 
+function CurrentFrame(p: { path: string; fps: number | null }) {
+  return <FallbackFrame {...p} time={useStore((s) => s.time)} />;
+}
+
+const SINK: Sink = { setTime: (t) => useStore.getState().setTime(t), setPlaying: (p) => useStore.getState().setPlaying(p) };
+
 function TimeReadout() {
   const time = useStore((s) => s.time);
   const media = useStore((s) => s.media);
@@ -82,8 +88,6 @@ export function Player() {
   const media = useStore((s) => s.media);
   const playing = useStore((s) => s.playing);
   const mode = useStore((s) => s.config.mode);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [fallback, setFallback] = useState(false);
   const [muted, setMuted] = useState(false);
   const path = media?.path ?? null;
   const hasVideo = !!mainVideo(media);
@@ -91,79 +95,9 @@ export function Player() {
   const running = useStore((s) => s.running);
   const turn = (by: number) => useStore.getState().setRotate(rotate + by);
 
-  const [src, setSrc] = useState<{ path: string; url: string } | null>(null);
-
-  useEffect(() => {
-    setFallback(false);
-    if (!path) return;
-    let current = true;
-    ipc.mediaSrc(path).then(
-      (url) => current && setSrc({ path, url }),
-      () => current && setFallback(true),
-    );
-    return () => {
-      current = false;
-    };
-  }, [path]);
-
-  // Imperative API for the timeline and shortcuts.
-  useEffect(() => {
-    const v = videoRef.current;
-    player.register({
-      seek: (t) => {
-        const d = useStore.getState().media?.duration ?? 0;
-        const c = Math.max(0, Math.min(t, d));
-        if (v && !fallback) v.currentTime = c;
-        useStore.getState().setTime(c);
-      },
-      toggle: () => {
-        if (!v || fallback) return;
-        if (v.paused) v.play().catch(() => {});
-        else v.pause();
-      },
-      pause: () => v?.pause(),
-    });
-    return () => player.register(null);
-  }, [path, fallback]);
-
-  // Follow playback frame by frame.
-  useEffect(() => {
-    const v = videoRef.current;
-    if (!v) return;
-    const st = useStore.getState;
-    let raf = 0;
-    const tick = () => {
-      st().setTime(v.currentTime);
-      raf = requestAnimationFrame(tick);
-    };
-    const onPlay = () => {
-      st().setPlaying(true);
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(tick);
-    };
-    const onStop = () => {
-      cancelAnimationFrame(raf);
-      st().setPlaying(false);
-      st().setTime(v.currentTime);
-    };
-    v.addEventListener("play", onPlay);
-    v.addEventListener("pause", onStop);
-    v.addEventListener("ended", onStop);
-    return () => {
-      cancelAnimationFrame(raf);
-      v.removeEventListener("play", onPlay);
-      v.removeEventListener("pause", onStop);
-      v.removeEventListener("ended", onStop);
-    };
-  }, [path, fallback]);
+  const { videoRef, src, fallback, onMeta, onError } = usePlayback(media, SINK);
 
   if (!media || !path) return null;
-
-  const onMeta = () => {
-    const v = videoRef.current;
-    // Audio decodes but video doesn't (e.g. an unsupported codec): use ffmpeg frames.
-    if (v && hasVideo && v.videoWidth === 0) setFallback(true);
-  };
 
   return (
     <div className="panel flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -173,17 +107,17 @@ export function Player() {
           <video
             key={path}
             ref={videoRef}
-            src={src?.path === path ? src.url : undefined}
+            src={src}
             className="absolute inset-0 h-full w-full object-contain"
             preload="auto"
             muted={muted}
             playsInline
             onLoadedMetadata={onMeta}
-            onError={() => setFallback(true)}
+            onError={onError}
             onClick={() => player.toggle()}
           />
         )}
-        {fallback && hasVideo && <FallbackFrame path={path} fps={mainVideo(media)?.fps ?? null} />}
+        {fallback && hasVideo && <CurrentFrame path={path} fps={mainVideo(media)?.fps ?? null} />}
         </div>
         {!hasVideo && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-dim">

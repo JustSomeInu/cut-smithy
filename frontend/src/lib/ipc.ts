@@ -6,7 +6,10 @@ import { tb } from "./i18n";
 import type { Transcript } from "./transcript";
 import type {
   ApiError,
+  CaptionExport,
   CaptionInfo,
+  CaptionList,
+  CaptionOrigin,
   CaptionRequest,
   CutRequest,
   DetectRequest,
@@ -66,6 +69,13 @@ export const runMerge = (request: MergeRequest, finish: WhenFinished | null, cap
   invoke<JobResult>("run_merge", { request, finish, captions });
 export const detectSplits = (request: DetectRequest) => invoke<TimeRange[]>("detect_splits", { request });
 export const transcribe = (request: TranscriptRequest) => invoke<Transcript>("transcribe", { request });
+export const findCaptions = (path: string) => invoke<(CaptionList & { origin: CaptionOrigin }) | null>("find_captions", { path });
+export const readCaptions = (path: string) => invoke<CaptionList["cues"]>("read_captions", { path });
+export const makeCaptions = (path: string, request: CaptionRequest) => invoke<CaptionList>("make_captions", { path, request });
+export const saveCaptions = (video: string, target: string | null, captions: CaptionList) => invoke<string>("save_captions", { video, target, captions });
+export const runCaptions = (request: CaptionExport, finish: WhenFinished | null) => invoke<JobResult>("run_captions", { request, finish });
+export const loadCaptionDraft = (path: string) => invoke<unknown>("load_caption_draft", { path });
+export const saveCaptionDraft = (path: string, data: unknown) => invoke<void>("save_caption_draft", { path, data });
 export const cancelJob = () => invoke<boolean>("cancel_job");
 export const getConfig = () => invoke<Record<string, unknown>>("get_config");
 export const putConfig = (config: unknown) => invoke<void>("put_config", { config });

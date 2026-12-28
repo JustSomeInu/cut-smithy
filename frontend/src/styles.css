@@ -2,6 +2,12 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 
+/* What captions are drawn with, in caption_editor.rs too. */
+@font-face {
+  font-family: "Smithy Captions";
+  src: url("../../assets/fonts/captions.ttf") format("truetype");
+}
+
 /* Industrial dark palette shared across the forge suite. No gradients, no
    shadows. Radii: 4px for controls, 6px for panels. Text is 11px or larger. The accent is user-selectable: lib/accent.ts writes
    --accent-* on :root and Tailwind's accent utilities read them. */
@@ -623,4 +629,16 @@
 .word.marked {
   background: var(--color-accent-muted);
   color: var(--color-text);
+}
+
+/* The caption over the picture (CaptionPlayer.tsx), as caption_editor.rs draws it. */
+.caption-preview {
+  font-family: "Smithy Captions", sans-serif;
+  font-weight: 400;
+  line-height: 1.21;
+  color: #fff;
+  text-align: center;
+  text-wrap: balance;
+  white-space: pre-line;
+  overflow-wrap: break-word;
 }

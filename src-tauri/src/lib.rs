@@ -2,6 +2,7 @@
 
 #[allow(dead_code)] // the same file in other apps of the suite, which use different parts
 mod captions;
+mod caption_editor;
 mod commands;
 mod config;
 mod detect;
@@ -70,6 +71,13 @@ pub fn run() {
             commands::plan_cut,
             commands::plan_merge,
             commands::transcribe,
+            commands::find_captions,
+            commands::read_captions,
+            commands::make_captions,
+            commands::save_captions,
+            commands::run_captions,
+            commands::load_caption_draft,
+            commands::save_caption_draft,
             commands::run_cut,
             commands::run_merge,
             commands::detect_splits,

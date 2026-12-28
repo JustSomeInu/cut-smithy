@@ -14,6 +14,7 @@ English · [Deutsch](README.de.md)
 - **Waveform:** the sound of the video is drawn under the segments, so cut points can be found by ear and eye. It fills in while a long file is read, follows the first audio track you keep (or the one you pick above the timeline), and can be hidden with the button there or in Settings.
 - **Segment names:** name a segment in Advanced mode and the name is added to its file name (`clip-cut-01-Intro.mp4`) when exporting separate files.
 - **Captions:** turn on **Create captions** and the speech in the exported file becomes subtitles, in German, English or another language. This happens on this computer; no sound leaves it. The speech model (190 MB) is downloaded once, after you agree. Captions are saved as an `.srt` file next to the video, and never over an existing one. Advanced mode also offers a subtitle track in the video (MP4, MOV, MKV, WebM), larger models and a translation to English. Speech recognition takes a while and makes mistakes, so check the text before you publish it.
+- **Caption editor:** the **Captions** tab corrects the text and timing of captions. Open a video there, or press **Edit captions** after an export. It shows the captions that belong to the video, creates them from the speech, or opens an `.srt` or `.vtt` file. Then save them as an `.srt` file or draw them into the picture; Advanced mode can also put them into a copy of the video as a track. The video you opened is never changed. Unsaved captions are back when the video is opened again.
 - **Cut by text:** in Advanced mode, the speech of a video becomes text beside the player. Click a word to go there, drag over words and press **Remove** (or `Del`) to cut them out; removed words are struck through and can be restored. The search finds words. This uses the same speech model as the captions, on this computer, and the text is saved with the video's segments and in projects. Speech recognition makes mistakes and often leaves out filler sounds such as "um", so listen to the cuts.
 - **Rotate:** turn the picture left or right with the buttons under it. Only the note that tells players how to show the video changes, so nothing is encoded. This works for MP4 and MOV; for other files, choose MP4 as the format. Clips that are turned differently can still be joined with **Convert**.
 - **Save frame:** save the frame at the playhead as a full-resolution PNG in the output folder (`C`).
@@ -68,6 +69,12 @@ Applications, or swap the `.AppImage`. Settings are kept.
 **Joining:** open the **Merge** tab, add clips and drag them into order. The app says whether they fit
 together without loss or have to be converted first.
 
+**Correcting captions**
+
+1. Open the **Captions** tab and drop the video on it. If it has no captions yet, press **Create from speech**.
+2. Click a caption, correct its text, and set its start and end by typing, with the arrow buttons or by dragging it on the timeline.
+3. Choose **Caption file** or **In the picture** and save.
+
 **Advanced** cuts several parts at once and can find scene changes, black parts and silence by itself.
 
 ## Settings explained
@@ -114,6 +121,19 @@ together without loss or have to be converted first.
 | .srt file, Track in the video (Advanced) | A text file next to the video, or subtitles inside it that can be switched on and off. |
 | Translate to English (Advanced) | Writes the captions in English. Not possible with Large (turbo). |
 
+### Caption editor
+
+| Setting | What it means |
+| --- | --- |
+| Start, End | When the caption is shown. The arrow buttons take the position of the video. A neighbour that would overlap makes room. |
+| Split, Join | Makes two captions of one, where the text was clicked, or joins it with the next. |
+| Replace (Advanced) | Replaces a word in all captions, such as a name that was misheard. Behind the button above the list. |
+| Move all by seconds (Advanced) | Shows all captions earlier or later. Behind the same button. |
+| Caption file | Saves an `.srt` file next to the video. If the captions came from an `.srt` file, that one is updated; other files are never replaced. |
+| In the picture | Makes a new video, `name-captions`, in which the captions are always visible. The picture is encoded again, which takes a while; the sound is copied where possible. |
+| Track (Advanced) | Makes a copy of the video with captions that can be switched on and off, without encoding. |
+| S, M, L, At the top, Dark box (Advanced) | Letter size, place and background for **In the picture**. The preview shows the result. |
+
 ### The Settings window
 
 | Setting | What it means |
@@ -122,7 +142,7 @@ together without loss or have to be converted first.
 | Accent color | The color of buttons and marks. |
 | Media engine | Which ffmpeg does the work. It is part of the app, so nothing has to be changed here. |
 | Show the audio waveform on the timeline | Draws the sound under the segments. On at first. |
-| Restore segments when a video is reopened | Brings back earlier segments. On at first. **Clear remembered** forgets them all. |
+| Restore segments when a video is reopened | Brings back earlier segments and unsaved captions. On at first. **Clear remembered** forgets them all. |
 | When finished (Advanced) | Play a sound, open the folder, or put the computer to sleep. All off at first. |
 
 ### Keyboard
@@ -137,6 +157,9 @@ together without loss or have to be converted first.
 | `Del` | Delete the segment (Advanced) |
 | `C` | Save the frame as a picture |
 | `Ctrl/⌘+E` | Export or merge |
+| `I` / `O`, `↑` / `↓` | In the Captions tab: start or end the caption here, go to the one before or after |
+| `Ctrl/⌘+Enter` | While typing a caption: go to the next one |
+| `Ctrl/⌘+S` | In the Captions tab: save the `.srt` file |
 
 ## Privacy
 
@@ -203,4 +226,4 @@ later. It comes without any warranty.
 
 ## Third-party parts
 
-The bundled ffmpeg programs are GPL-licensed static builds from martin-riedl.de (macOS/Linux) and BtbN/FFmpeg-Builds (Windows). Captions use [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT).
+The bundled ffmpeg programs are GPL-licensed static builds from martin-riedl.de (macOS/Linux) and BtbN/FFmpeg-Builds (Windows). Captions use [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT). Captions in the picture are drawn with a part of the font [Inter](https://github.com/rsms/inter) (SIL Open Font License, `assets/fonts/OFL.txt`).
